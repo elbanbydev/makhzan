@@ -1,0 +1,183 @@
+# مخزن (Makhzan)
+
+**نظّم مساحات التخزين في موقعك.** سجّل كل مساحات التخزين التي يستخدمها موقعك — أقراص محلية، Cloudflare R2، Backblaze B2، أي Bucket متوافق مع S3، Google Drive، تليجرام — خلف مخزن واحد يعتمد بصمة المحتوى، مع أولويات لكل مساحة، ورؤية واضحة للاستخدام، وفحوصات صحية حية، وتحويل تلقائي عند الفشل، وتنبيهات امتلاء، ونسخ احتياطي (Mirror)، وتفريغ آمن في الخلفية.
+
+> **الحالة:** تجريبية (قبل 1.0). قد تتغير الواجهة البرمجية بين الإصدارات الفرعية حتى الإصدار 1.0.
+
+## لماذا؟
+
+الموقع الذي يكبر نادراً ما يكون له قرص واحد: Bucket مجاني على R2، وBucket آخر على B2 للزيادة، ومجلد Drive من حساب الفريق، وقناة تليجرام للملفات الصغيرة — ولا أحد يعرف أيها امتلأ أو تعطّل. مخزن يحوّل هذه الفوضى إلى نظام:
+
+- **أولويات** — لكل مساحة ترتيب تعبئة؛ الملفات الجديدة تذهب لأول مساحة تقبلها.
+- **رؤية الاستخدام** — عدد الملفات والبايتات والنسبة من السعة المعلنة لكل مساحة، برمجياً أو عبر `php artisan makhzan:usage`.
+- **فحوصات صحية** — تجربة حية (كتابة وقراءة وحذف) لكل مساحة، يدوياً أو مجدولة؛ لا تخدم المساحة الملفات إلا بعد نجاح الفحص على بياناتها الحالية.
+- **تحويل تلقائي** — إذا فشلت الكتابة يجرب مخزن المساحة التالية ويخطرك (حدث). القراءة تتحول تلقائياً بين نسخ الملف.
+- **تنبيهات الامتلاء** — حدث لحظة تجاوز المساحة خط التنبيه (افتراضياً 80%).
+- **النسخ والتفريغ** — انسخ كل كتابة إلى مساحة ثانية، وفرّغ مساحة كاملة في أخرى بالخلفية مع سجل تقدم.
+- **بصمة المحتوى** — المحتوى المتطابق يخزَّن مرة واحدة (SHA-256 + الحجم)، والنسخ تتحقق بالبصمة.
+
+## المتطلبات
+
+- PHP 8.2 فأحدث، Laravel 11 أو 12
+- للمساحات المتوافقة مع S3 (R2 وB2 وS3): `composer require league/flysystem-aws-s3-v3`
+
+## التثبيت
+
+```bash
+composer require elbanbydev/makhzan
+php artisan migrate
+```
+
+ولنشر ملف الإعدادات اختيارياً:
+
+```bash
+php artisan vendor:publish --tag=makhzan-config
+```
+
+## البدء السريع
+
+```php
+use Makhzan\Enums\SpaceDriver;
+use Makhzan\Facades\Makhzan;
+
+// 1. سجّل مساحة. البيانات السرية تُشفَّر في قاعدة البيانات ولا تُعاد أبداً.
+$r2 = Makhzan::addSpace('R2 الرئيسي', SpaceDriver::R2, [
+    'account_id' => 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    'bucket' => 'my-bucket',
+    'access_key' => '...',
+    'secret_key' => '...',
+], priority: 10, capacityBytes: 10 * 1024 ** 3);
+
+// 2. شغّل الفحص الحي ثم فعّل المساحة. التفعيل بدون فحص ناجح مرفوض.
+Makhzan::spaces()->check($r2);
+Makhzan::spaces()->setStatus($r2, \Makhzan\Enums\SpaceStatus::Active);
+
+// 3. خزّن واقرأ. الكتابة تتبع ترتيب التعبئة مع تحويل تلقائي، والقراءة تتحول بين النسخ.
+$file = Makhzan::store($stream, 'lecture.pdf', 'application/pdf');
+$contents = stream_get_contents(Makhzan::read($file)['stream']);
+
+// 4. اعرض الاستخدام لكل مساحة.
+foreach (Makhzan::usage() as $spaceId => $u) {
+    // $u = ['files' => 12, 'bytes' => 458752, 'percent' => 4, 'warning' => false]
+}
+```
+
+## المفاهيم
+
+### المساحات وحالاتها
+
+**المساحة** (`makhzan_spaces`) هي حساب تخزين واحد: درايفر + بيانات سرية مشفرة، وأولوية، وسعة معلنة اختيارية، وحالة:
+
+| الحالة | تخدم القراءة | تقبل الكتابة |
+| --- | --- | --- |
+| `active` نشط | نعم | نعم |
+| `read_only` قراءة فقط | نعم | لا |
+| `draining` قيد التفريغ | نعم | لا (تفريغ خلفي يفرّغها) |
+| `disabled` معطّل | لا | لا |
+
+لا تخرج المساحة من `disabled` إلا بعد نجاح `check()` على بياناتها الحالية بالضبط (تُحفظ بصمة SHA-256 للبيانات؛ أي تعديل فيها يبطل الفحص ويعطّل المساحة).
+
+### ترتيب التعبئة والتحويل التلقائي
+
+تذهب الكتابة لأول مساحة نشطة، ناجحة الفحص، لديها سعة متبقية، ويقبل درايفرها حجم الملف (تليجرام بحد أقصى 20 ميجابايت). إذا فشلت الكتابة يطلق مخزن حدث `SpaceFailover` ويجرب المرشح التالي. إذا لم تقبل أي مساحة الملف: `NoUsableSpaceException`؛ وإذا فشلت كل المرشحين: `AllSpacesFailedException` مع سبب الفشل لكل مساحة.
+
+### الفحوصات الصحية
+
+```php
+Makhzan::health()->check($space);   // مساحة واحدة
+Makhzan::health()->checkAll();      // كل المساحات
+Makhzan::health()->unhealthy();     // المساحات العاملة التي لم يعد فحصها مطابقاً
+```
+
+```bash
+php artisan makhzan:health            # كل المساحات، ورمز خروج غير صفري عند الفشل
+php artisan makhzan:health --space=3  # مساحة واحدة
+```
+
+اجدوله في `routes/console.php` (أو `app/Console/Kernel.php` في Laravel 11):
+
+```php
+Schedule::command('makhzan:health')->hourly();
+```
+
+الفحص الفاشل يعطّل المساحة (تتخطاها الكتابات فوراً) ويطلق حدث `SpaceChecked`.
+
+### تنبيهات الامتلاء
+
+عيّن `capacity_bytes` للمساحة واستمع للحدث:
+
+```php
+use Makhzan\Events\SpaceCapacityWarning;
+
+Event::listen(SpaceCapacityWarning::class, function (SpaceCapacityWarning $e) {
+    // $e->space و$e->usedBytes و$e->capacityBytes و$e->percent
+});
+```
+
+الحدث يطلق مرة واحدة عند *تجاوز* الاستخدام النسبة المضبوطة (`MAKHZAN_CAPACITY_WARNING_PERCENT`، افتراضياً 80)، وليس مع كل كتابة فوق الخط.
+
+### النسخ الاحتياطي (Mirror)
+
+اربط مساحة نسخ، وكل كتابة جديدة تُنسخ إليها عبر Job في الطابور:
+
+```php
+Makhzan::spaces()->setMirror($main, $backup);
+```
+
+### تفريغ مساحة
+
+لسحب مساحة من الخدمة، فرّغها في أخرى بالخلفية:
+
+```php
+$move = Makhzan::drain($from, $to);   // سجل MakhzanMove فيه total/done/failed
+```
+
+المصدر يصبح `draining` (القراءة تستمر والكتابة تتوقف)، وكل نسخة تُنقل فقط بعد التحقق من الجديدة ببصمة SHA-256، وعند انتهاء التفريغ بنجاح تُحال المساحة إلى `disabled`. ويطلق حدث `MoveCompleted` في النهاية.
+
+### الأحداث
+
+`FileStored` · `SpaceFailover` · `SpaceChecked` · `SpaceCapacityWarning` · `MoveCompleted`
+
+## الدرايفرات
+
+| الدرايفر | `SpaceDriver` | البيانات المطلوبة | المعرّف (Locator) |
+| --- | --- | --- | --- |
+| قرص محلي (تطوير/اختبار) | `Local` | `root` | مفتاح الكائن |
+| Cloudflare R2 | `R2` | `account_id` و`bucket` و`access_key` و`secret_key` | مفتاح الكائن |
+| Backblaze B2 | `B2` | `endpoint` و`region` و`bucket` و`access_key` و`secret_key` | مفتاح الكائن |
+| متوافق S3 | `S3` | مثل B2 | مفتاح الكائن |
+| Google Drive | `GoogleDrive` | `client_id` و`client_secret` و`refresh_token` و`folder_id` | معرّف الملف في Drive |
+| بوت تليجرام | `Telegram` | `bot_token` و`chat_id` و`proxy_base_url` (اختياري) | `<message_id>:<file_id>` |
+
+دالة `fields()` في كل درايفر تصف حقول بياناته (الاسم، سرّي، مطلوب) و`guide()` تعطي خطوات الإعداد — استخدمها لبناء نموذج إدارة. حد تليجرام 20 ميجابايت؛ عيّن `proxy_base_url` (مثل Cloudflare Worker) حتى لا تستهلك القراءات باقة السيرفر.
+
+## نموذج الأمان
+
+- البيانات السرية تُحفظ بتحويل `encrypted:array` في Laravel وتُستبعد من التسلسل (`$hidden`)؛ القيمة الخام في قاعدة البيانات مشفرة.
+- لا تخدم المساحة الملفات إلا ما دامت بياناتها المخزنة مطابقة للبيانات التي نجحت في الفحص الحي.
+- الروابط يجب أن تكون `https://` بأسماء نطاقات (بدون IP)؛ وجذر القرص المحلي مقيد باسم مجلد آمن تحت `storage/app/makhzan`.
+- أسماء الملفات المخزنة تُختزل إلى Basename آمن.
+- مخزن **لا يطبق صلاحيات**: أي كود يستدعي `Makhzan::spaces()` يستطيع إدارة المساحات. احمِ هذه الاستدعاءات في لوحة الإدارة الخاصة بك (Policy أو Middleware أو صلاحية) كما تحمي أي إجراء إداري آخر.
+
+## الإعدادات
+
+| المفتاح | متغير البيئة | الافتراضي | الوظيفة |
+| --- | --- | --- | --- |
+| `max_upload_bytes` | `MAKHZAN_MAX_UPLOAD_BYTES` | 512 ميجابايت | الحد الأقصى لحجم الملف |
+| `capacity_warning_percent` | `MAKHZAN_CAPACITY_WARNING_PERCENT` | 80 | خط التنبيه |
+| `queue` | `MAKHZAN_QUEUE` | الافتراضي | طابور مهام النسخ والتفريغ |
+| `local_root` | `MAKHZAN_LOCAL_ROOT` | `app/makhzan` | مكان مساحات `local` تحت `storage_path()` |
+
+## الاختبارات
+
+```bash
+composer check   # pint --test وphpstan (المستوى 8) وpest
+```
+
+## الحقوق
+
+بناه [أحمد البنبي](https://github.com/AhmedElbanby) مع [Instinct](https://github.com/elbanbydev)، ومستخرج من نظام التخزين في منصة «لخّص».
+
+## الرخصة
+
+MIT — انظر [LICENSE.md](../../LICENSE.md).

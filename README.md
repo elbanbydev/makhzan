@@ -1,0 +1,185 @@
+# Makhzan (مخزن)
+
+**Organize your Laravel app's storage spaces.** Register every storage space your site uses — local disks, Cloudflare R2, Backblaze B2, any S3-compatible bucket, Google Drive, Telegram — behind one content-addressed store with per-space priorities, usage visibility, live health checks, automatic failover, capacity warnings, mirroring and safe background drains.
+
+[التوثيق بالعربية](docs/ar/README.md)
+
+> **Status:** experimental (pre-1.0). The API may change between minor versions until v1.0.
+
+## Why
+
+A growing site rarely has one disk. It has a free R2 bucket, a B2 bucket for overflow, a Drive folder from the team account, a Telegram channel for small files — and no idea which one is full or down. Makhzan turns that pile into an organized system:
+
+- **Priorities** — each space has a fill order; new files go to the first space that can take them.
+- **Usage visibility** — files, bytes and percent of declared capacity per space, in code or with `php artisan makhzan:usage`.
+- **Health checks** — a live write/read/delete round trip per space, on demand or scheduled; a space only serves files after passing on its *current* credentials.
+- **Automatic failover** — if a write fails, Makhzan tries the next candidate and tells you (event). Reads fail over across a file's copies.
+- **Capacity warnings** — an event the moment a space crosses the warning line (default 80%).
+- **Mirroring & drains** — mirror every write to a second space, and empty a space into another in the background with a progress record.
+- **Content addressing** — identical bytes are stored once (SHA-256 + size), copies are verified by hash.
+
+## Requirements
+
+- PHP 8.2+, Laravel 11 or 12
+- `league/flysystem-aws-s3-v3` for S3-compatible spaces (R2, B2, S3): `composer require league/flysystem-aws-s3-v3`
+
+## Install
+
+```bash
+composer require elbanbydev/makhzan
+php artisan migrate
+```
+
+Optionally publish the config:
+
+```bash
+php artisan vendor:publish --tag=makhzan-config
+```
+
+## Quick start
+
+```php
+use Makhzan\Enums\SpaceDriver;
+use Makhzan\Facades\Makhzan;
+
+// 1. Register a space. Credentials are encrypted at rest and never returned.
+$r2 = Makhzan::addSpace('R2 main', SpaceDriver::R2, [
+    'account_id' => 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx',
+    'bucket' => 'my-bucket',
+    'access_key' => '...',
+    'secret_key' => '...',
+], priority: 10, capacityBytes: 10 * 1024 ** 3);
+
+// 2. Run the live check, then activate. Activation without a passing check is refused.
+Makhzan::spaces()->check($r2);
+Makhzan::spaces()->setStatus($r2, \Makhzan\Enums\SpaceStatus::Active);
+
+// 3. Store and read. Writes follow the fill order with failover; reads fail over across copies.
+$file = Makhzan::store($stream, 'lecture.pdf', 'application/pdf');
+$contents = stream_get_contents(Makhzan::read($file)['stream']);
+
+// 4. See usage per space.
+foreach (Makhzan::usage() as $spaceId => $u) {
+    // $u = ['files' => 12, 'bytes' => 458752, 'percent' => 4, 'warning' => false]
+}
+```
+
+## Concepts
+
+### Spaces and statuses
+
+A **space** (`makhzan_spaces`) is one storage account: a driver plus encrypted credentials, a priority, an optional declared capacity, and a status:
+
+| Status | Serves reads | Accepts writes |
+| --- | --- | --- |
+| `active` | yes | yes |
+| `read_only` | yes | no |
+| `draining` | yes | no (a background drain is emptying it) |
+| `disabled` | no | no |
+
+A space can only leave `disabled` after `check()` passes on its exact current credentials (a SHA-256 fingerprint is stored; editing credentials invalidates it and disables the space).
+
+### Fill order and failover
+
+Writes go to the first space that is active, has a passing check, has declared capacity left, and whose driver accepts the file size (Telegram caps at 20 MB). If the write throws, Makhzan dispatches `SpaceFailover` and tries the next candidate. If nothing can take the file: `NoUsableSpaceException`; if every candidate tried and failed: `AllSpacesFailedException` with the per-space reasons.
+
+### Health checks
+
+```php
+Makhzan::health()->check($space);   // one space
+Makhzan::health()->checkAll();      // every space
+Makhzan::health()->unhealthy();     // serving spaces whose check no longer matches
+```
+
+```bash
+php artisan makhzan:health            # all spaces, non-zero exit on failure
+php artisan makhzan:health --space=3  # one space
+```
+
+Schedule it in `routes/console.php` (or `app/Console/Kernel.php` on Laravel 11):
+
+```php
+Schedule::command('makhzan:health')->hourly();
+```
+
+A failing check disables the space (writes skip it immediately) and fires `SpaceChecked`.
+
+### Capacity warnings
+
+Set `capacity_bytes` on a space and listen:
+
+```php
+use Makhzan\Events\SpaceCapacityWarning;
+
+Event::listen(SpaceCapacityWarning::class, function (SpaceCapacityWarning $e) {
+    // $e->space, $e->usedBytes, $e->capacityBytes, $e->percent
+});
+```
+
+The event fires once when usage *crosses* the configured percent (`MAKHZAN_CAPACITY_WARNING_PERCENT`, default 80), not on every write above it.
+
+### Mirroring
+
+Attach a mirror space and every new write is copied to it by a queued job:
+
+```php
+Makhzan::spaces()->setMirror($main, $backup);
+```
+
+### Draining a space
+
+To retire a space, empty it into another one in the background:
+
+```php
+$move = Makhzan::drain($from, $to);   // queued MakhzanMove with total/done/failed
+```
+
+The source becomes `draining` (reads keep working, writes stop), each copy is moved only after the new one is verified by SHA-256, and when the drain finishes clean the source is parked as `disabled`. `MoveCompleted` fires at the end.
+
+### Events
+
+`FileStored` · `SpaceFailover` · `SpaceChecked` · `SpaceCapacityWarning` · `MoveCompleted`
+
+## Drivers
+
+| Driver | `SpaceDriver` | Credentials | Locator |
+| --- | --- | --- | --- |
+| Local disk (dev/tests) | `Local` | `root` | object key |
+| Cloudflare R2 | `R2` | `account_id`, `bucket`, `access_key`, `secret_key` | object key |
+| Backblaze B2 | `B2` | `endpoint`, `region`, `bucket`, `access_key`, `secret_key` | object key |
+| S3-compatible | `S3` | same as B2 | object key |
+| Google Drive | `GoogleDrive` | `client_id`, `client_secret`, `refresh_token`, `folder_id` | Drive file id |
+| Telegram Bot | `Telegram` | `bot_token`, `chat_id`, `proxy_base_url` (optional) | `<message_id>:<file_id>` |
+
+Each driver's `fields()` describes its credential fields (label, secret, required) and `guide()` gives setup steps — use them to build an admin form. Telegram uploads are capped at 20 MB; set `proxy_base_url` (e.g. a Cloudflare Worker) so reads don't burn your server's bandwidth.
+
+## Security model
+
+- Credentials are stored with Laravel's `encrypted:array` cast and are excluded from serialization (`$hidden`); the raw DB value is ciphertext.
+- A space serves files only while its stored credentials match the ones that passed the live check.
+- URLs must be `https://` domain names (no IPs); the local root is restricted to a safe directory name under `storage/app/makhzan`.
+- Stored file names are reduced to a safe basename.
+- Makhzan performs **no authorization**: anyone who can call `Makhzan::spaces()` can manage spaces. Gate these calls in your own admin panel (policy, middleware, or permission) exactly like you gate any other admin action.
+
+## Configuration
+
+| Key | Env | Default | Purpose |
+| --- | --- | --- | --- |
+| `max_upload_bytes` | `MAKHZAN_MAX_UPLOAD_BYTES` | 512 MB | per-file upload ceiling |
+| `capacity_warning_percent` | `MAKHZAN_CAPACITY_WARNING_PERCENT` | 80 | warning line |
+| `queue` | `MAKHZAN_QUEUE` | default | queue for mirror/drain jobs |
+| `local_root` | `MAKHZAN_LOCAL_ROOT` | `app/makhzan` | where `local` spaces live, under `storage_path()` |
+
+## Testing
+
+```bash
+composer check   # pint --test, phpstan (level 8), pest
+```
+
+## Credits
+
+Built by [Ahmed Elbanby](https://github.com/AhmedElbanby) with [Instinct](https://github.com/elbanbydev), extracted from the storage system of the Lakhas platform.
+
+## License
+
+MIT — see [LICENSE.md](LICENSE.md).
