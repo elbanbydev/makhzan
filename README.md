@@ -1,6 +1,6 @@
 # Makhzan (مخزن)
 
-**Organize your Laravel app's storage spaces.** Register every storage space your site uses — local disks, Cloudflare R2, Backblaze B2, any S3-compatible bucket, Google Drive, Telegram — behind one content-addressed store with per-space priorities, usage visibility, live health checks, automatic failover, capacity warnings, mirroring and safe background drains.
+**Organize your Laravel app's storage spaces.** Register every storage space your site uses — local disks, Cloudflare R2, Backblaze B2, any S3-compatible bucket, Google Drive, Telegram — behind one content-addressed store with per-space priorities, category routing rules, usage visibility, live health checks, automatic failover, capacity warnings, mirroring, safe background drains, bulk replication, temporary URLs, integrity verification and a full file lifecycle (delete, restore, prune, garbage collection).
 
 [التوثيق بالعربية](docs/ar/README.md)
 
@@ -15,8 +15,11 @@ A growing site rarely has one disk. It has a free R2 bucket, a B2 bucket for ove
 - **Health checks** — a live write/read/delete round trip per space, on demand or scheduled; a space only serves files after passing on its *current* credentials.
 - **Automatic failover** — if a write fails, Makhzan tries the next candidate and tells you (event). Reads fail over across a file's copies.
 - **Capacity warnings** — an event the moment a space crosses the warning line (default 80%).
-- **Mirroring & drains** — mirror every write to a second space, and empty a space into another in the background with a progress record.
+- **Routing rules** — steer files to a space by category and size, with per-rule mirrors; anything unmatched follows the plain fill order.
+- **Mirroring, drains & replication** — mirror every write to a second space, empty a space into another in the background with a progress record, or bulk-copy a space onto another with `php artisan makhzan:replicate`.
 - **Content addressing** — identical bytes are stored once (SHA-256 + size), copies are verified by hash.
+- **Temporary URLs** — short-lived signed URLs from S3-family spaces, with graceful fallback across a file's copies.
+- **Integrity & lifecycle** — `makhzan:verify` confirms every recorded copy still exists; delete/restore keeps files recoverable, `makhzan:prune` clears old soft deletes, `makhzan:gc` drops rows pointing at storage that no longer exists.
 
 ## Requirements
 
