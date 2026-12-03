@@ -2,6 +2,11 @@
 
 All notable changes to Makhzan are documented here.
 
+## v0.3.1 - 2026-12-03
+
+### Added
+- Factory coverage: every driver builds through `DriverFactory` without network calls.
+
 ## v0.3.0 - 2026-12-03
 
 ### Added

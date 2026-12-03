@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Makhzan\DriverFactory;
 use Makhzan\Drivers\FlysystemDriver;
 use Makhzan\Drivers\GoogleDriveDriver;
 use Makhzan\Drivers\TelegramDriver;
 use Makhzan\Enums\SpaceDriver;
 use Makhzan\Exceptions\MakhzanException;
+use Makhzan\Services\SpaceService;
 
 // ---------- FlysystemDriver ----------
 
@@ -191,4 +193,23 @@ it('exposes fields, guides and limits per driver', function () {
 
     expect(SpaceDriver::Telegram->maxFileBytes())->toBe(20 * 1024 * 1024)
         ->and(SpaceDriver::Local->maxFileBytes())->toBeNull();
+});
+
+it('builds every driver through the factory without network calls', function () {
+    $factory = app(DriverFactory::class);
+    $spaces = app(SpaceService::class);
+
+    $r2 = $spaces->create('F R2', SpaceDriver::R2, ['account_id' => str_repeat('a', 32), 'bucket' => 'b', 'access_key' => 'k', 'secret_key' => 's']);
+    $b2 = $spaces->create('F B2', SpaceDriver::B2, ['endpoint' => 'https://s3.us-west-004.backblazeb2.com', 'region' => 'us-west-004', 'bucket' => 'b', 'access_key' => 'k', 'secret_key' => 's']);
+    $s3 = $spaces->create('F S3', SpaceDriver::S3, ['endpoint' => 'https://s3.example.com', 'region' => 'eu-1', 'bucket' => 'b', 'access_key' => 'k', 'secret_key' => 's']);
+    $gd = $spaces->create('F GD', SpaceDriver::GoogleDrive, ['client_id' => 'c', 'client_secret' => 's', 'refresh_token' => 'r', 'folder_id' => 'f']);
+    $tg = $spaces->create('F TG', SpaceDriver::Telegram, ['bot_token' => '1:x', 'chat_id' => '-100']);
+    $lo = $spaces->create('F LO', SpaceDriver::Local, ['root' => 'factory-local']);
+
+    expect($factory->make($r2))->toBeInstanceOf(FlysystemDriver::class)
+        ->and($factory->make($b2))->toBeInstanceOf(FlysystemDriver::class)
+        ->and($factory->make($s3))->toBeInstanceOf(FlysystemDriver::class)
+        ->and($factory->make($gd))->toBeInstanceOf(GoogleDriveDriver::class)
+        ->and($factory->make($tg))->toBeInstanceOf(TelegramDriver::class)
+        ->and($factory->make($lo))->toBeInstanceOf(FlysystemDriver::class);
 });
