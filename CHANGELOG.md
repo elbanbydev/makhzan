@@ -2,16 +2,14 @@
 
 All notable changes to Makhzan are documented here.
 
-## Unreleased
-
-### Docs
-- Refreshed the package description (composer.json + GitHub) and the README (EN + AR) feature overview so the public face reflects everything through v0.6.0: routing rules, temporary URLs, integrity verification, lifecycle commands and replication.
-
 ## v0.6.0 - 2026-12-03
 
 ### Added
 - Restore: `Makhzan::restore($file)` undoes a soft delete; it throws when every copy is already gone. Restoring a live file is a no-op.
 - `makhzan:replicate <from> <to>`: copies every file on one space to another, SHA-256 verified, source untouched; existing copies are skipped and failures are listed per file (non-zero exit when any fail).
+
+### Docs
+- Refreshed the package description (composer.json + GitHub) and the README (EN + AR) feature overview so the public face reflects everything through v0.6.0: routing rules, temporary URLs, integrity verification, lifecycle commands and replication.
 
 ## v0.5.0 - 2026-12-03
 
