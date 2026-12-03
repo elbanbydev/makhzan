@@ -6,6 +6,7 @@ namespace Makhzan\Services;
 
 use Illuminate\Support\Facades\DB;
 use Makhzan\Contracts\StorageDriver;
+use Makhzan\Contracts\SupportsTemporaryUrls;
 use Makhzan\DriverFactory;
 use Makhzan\Enums\LocationRole;
 use Makhzan\Enums\SpaceStatus;
@@ -259,6 +260,35 @@ class FileStoreService
         if ($beforePercent < $threshold) {
             SpaceCapacityWarning::dispatch($space, $usage['bytes'], $space->capacity_bytes, $percent);
         }
+    }
+
+    /**
+     * A short-lived URL to one live copy, from the first space (in fill order)
+     * whose driver can sign one. Null when no copy can produce a URL.
+     */
+    public function temporaryUrl(MakhzanFile $file, int $minutes = 5): ?string
+    {
+        $expiresAt = now()->addMinutes(max(1, min(10080, $minutes)));
+        $locations = $file->locations()->with('space')->get()
+            ->sortBy(fn (MakhzanFileLocation $l) => $l->space instanceof MakhzanSpace ? $l->space->priority : PHP_INT_MAX);
+        foreach ($locations as $location) {
+            /** @var MakhzanSpace|null $space */
+            $space = $location->space;
+            if ($space === null) {
+                continue;
+            }
+            $driver = $this->drivers->make($space);
+            if (! $driver instanceof SupportsTemporaryUrls) {
+                continue;
+            }
+            try {
+                return $driver->temporaryUrl($location->locator, $expiresAt);
+            } catch (MakhzanException) {
+                continue; // this copy cannot sign; try the next one
+            }
+        }
+
+        return null;
     }
 
     /**

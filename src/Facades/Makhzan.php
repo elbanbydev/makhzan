@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Makhzan\Services\HealthService health()
  * @method static \Makhzan\Services\DrainService drains()
  * @method static \Makhzan\Services\RuleService rules()
+ * @method static \Makhzan\Services\GcService gc()
+ * @method static string|null temporaryUrl(\Makhzan\Models\MakhzanFile $file, int $minutes = 5)
  * @method static \Makhzan\Models\MakhzanFile store($stream, string $name, ?string $mime = null, string $category = 'general')
  * @method static void delete(\Makhzan\Models\MakhzanFile $file)
  * @method static void forceDelete(\Makhzan\Models\MakhzanFile $file)

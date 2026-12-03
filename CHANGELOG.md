@@ -2,6 +2,12 @@
 
 All notable changes to Makhzan are documented here.
 
+## v0.5.0 - 2026-12-03
+
+### Added
+- Temporary URLs: `Makhzan::temporaryUrl($file, $minutes)` returns a short-lived signed URL from the first live copy whose driver supports it (new `SupportsTemporaryUrls` contract, implemented by the Flysystem/S3-family driver). Drivers that cannot sign are skipped; a failed signing attempt falls through to the next copy; minutes are clamped to 1..10080.
+- Garbage collection: `makhzan:gc` removes location rows on deleted spaces and reports files left with zero copies; `--check-remote` also drops locations whose copy is confirmed gone from its space (unreachable spaces are kept), `--purge` deletes the empty file records, `--dry-run` reports only. Backed by `GcService` and `Makhzan::gc()`.
+
 ## v0.4.0 - 2026-12-03
 
 ### Added

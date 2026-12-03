@@ -10,6 +10,7 @@ use Makhzan\Models\MakhzanMove;
 use Makhzan\Models\MakhzanSpace;
 use Makhzan\Services\DrainService;
 use Makhzan\Services\FileStoreService;
+use Makhzan\Services\GcService;
 use Makhzan\Services\HealthService;
 use Makhzan\Services\RuleService;
 use Makhzan\Services\SpaceService;
@@ -25,6 +26,7 @@ class Makhzan
         private readonly HealthService $health,
         private readonly DrainService $drain,
         private readonly RuleService $rules,
+        private readonly GcService $gc,
     ) {}
 
     public function spaces(): SpaceService
@@ -60,6 +62,17 @@ class Makhzan
     public function store($stream, string $name, ?string $mime = null, string $category = 'general'): MakhzanFile
     {
         return $this->files->store($stream, $name, $mime, $category);
+    }
+
+    public function gc(): GcService
+    {
+        return $this->gc;
+    }
+
+    /** A short-lived URL to one live copy, or null when no space can sign one. */
+    public function temporaryUrl(MakhzanFile $file, int $minutes = 5): ?string
+    {
+        return $this->files->temporaryUrl($file, $minutes);
     }
 
     /** Soft-deletes the file; remote copies stay until forceDelete() or makhzan:prune. */

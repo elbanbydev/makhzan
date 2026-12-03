@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Makhzan\Drivers;
 
+use DateTimeInterface;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Makhzan\Contracts\StorageDriver;
+use Makhzan\Contracts\SupportsTemporaryUrls;
 use Makhzan\Exceptions\MakhzanException;
 use Throwable;
 
 /** Shared by local-disk spaces and the S3-compatible providers (R2, B2, S3). Locator = object key. */
-class FlysystemDriver implements StorageDriver
+class FlysystemDriver implements StorageDriver, SupportsTemporaryUrls
 {
     public function __construct(private readonly Filesystem $disk) {}
 
@@ -57,6 +59,15 @@ class FlysystemDriver implements StorageDriver
             return $this->disk->exists($locator);
         } catch (Throwable $e) {
             throw new MakhzanException('Reaching the space failed.', 0, $e);
+        }
+    }
+
+    public function temporaryUrl(string $locator, DateTimeInterface $expiresAt): string
+    {
+        try {
+            return $this->disk->temporaryUrl($locator, $expiresAt);
+        } catch (Throwable $e) {
+            throw new MakhzanException('This space cannot create temporary URLs.', 0, $e);
         }
     }
 

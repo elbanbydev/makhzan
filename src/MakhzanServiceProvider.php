@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Makhzan;
 
 use Illuminate\Support\ServiceProvider;
+use Makhzan\Console\GcCommand;
 use Makhzan\Console\HealthCheckCommand;
 use Makhzan\Console\PruneCommand;
 use Makhzan\Console\UsageCommand;
@@ -34,6 +35,7 @@ class MakhzanServiceProvider extends ServiceProvider
             ], 'makhzan-migrations');
 
             $this->commands([
+                GcCommand::class,
                 HealthCheckCommand::class,
                 PruneCommand::class,
                 UsageCommand::class,

@@ -103,6 +103,16 @@ Makhzan::rules()->create([
 
 Active rules are evaluated by ascending priority; every matching rule adds its space to the write candidates, then spaces no rule claims follow in plain fill order. A rule whose space is gone, full or failing its check falls through to the next one. Update or remove rules with `Makhzan::rules()->update($rule, [...])` and `->delete($rule)`.
 
+### Temporary URLs
+
+S3-family spaces (R2, B2, S3) can hand out short-lived signed URLs to a stored copy:
+
+```php
+$url = Makhzan::temporaryUrl($file, 10); // valid 10 minutes, null when no copy can sign
+```
+
+Makhzan picks the first live copy (in fill order) whose driver supports signing; drivers that cannot (local, Google Drive, Telegram) are skipped, and a copy that fails to sign falls through to the next. Minutes are clamped to 1..10080.
+
 ### Deleting files
 
 ```php
@@ -115,6 +125,19 @@ php artisan makhzan:prune               # force-delete files soft-deleted 30+ da
 php artisan makhzan:prune --days=7
 php artisan makhzan:prune --dry-run     # list what would go, delete nothing
 ```
+
+### Garbage collection
+
+Over time the database can point at storage that no longer exists: a space was deleted while files still had copies on it, or someone removed objects on the provider side. `makhzan:gc` cleans those rows:
+
+```bash
+php artisan makhzan:gc                  # drop locations on deleted spaces, report files left with no copies
+php artisan makhzan:gc --check-remote   # also ask every space whether each copy still exists
+php artisan makhzan:gc --purge          # also delete file records left with zero copies
+php artisan makhzan:gc --dry-run        # report only, remove nothing
+```
+
+A copy on an unreachable space is kept; health checks own that signal. Use `makhzan:verify` to refresh `verified_at` on copies that do exist.
 
 ### Health checks
 
