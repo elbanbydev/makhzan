@@ -2,7 +2,17 @@
 
 All notable changes to Makhzan are documented here.
 
-## Unreleased
+## v0.2.0 - 2026-12-03
+
+### Fixed
+- Drain start is now atomic: the "already running" check and the move creation happen in one locked transaction, so two concurrent drains of the same space can no longer both start.
+- An instantly-completed (empty) drain now fires `MoveCompleted` like a worked drain.
+- `FileStored` now fires on deduplicated stores too, with `deduplicated: true`.
+
+### Added
+- Tests for concurrent-drain refusal, missing-target mirror jobs, and drain event parity.
+
+## v0.1.0 - 2026-12-03
 
 ### Added
 - First public cut: storage spaces (local, R2, B2, generic S3, Google Drive, Telegram) with encrypted credentials, priority fill order, live health checks with test gating, automatic write/read failover, per-space usage with capacity warnings, mirroring, background drains, content-addressed dedup, `makhzan:health` and `makhzan:usage` commands, EN + AR docs.

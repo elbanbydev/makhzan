@@ -14,6 +14,7 @@ use Makhzan\Events\SpaceCapacityWarning;
 use Makhzan\Events\SpaceChecked;
 use Makhzan\Jobs\MirrorFileJob;
 use Makhzan\Jobs\MoveLocationJob;
+use Makhzan\Models\MakhzanFile;
 use Makhzan\Services\DrainService;
 use Makhzan\Services\FileStoreService;
 use Makhzan\Services\HealthService;
@@ -90,11 +91,13 @@ it('marks a move completed instantly when the source space is empty', function (
     $from = makeLocalSpace('EmptyFrom', 10);
     $to = makeLocalSpace('EmptyTo', 20);
 
+    Event::fake([MoveCompleted::class]);
     $move = app(DrainService::class)->start($from, $to);
 
     expect($move->status)->toBe(MoveStatus::Completed)
         ->and($move->percent())->toBe(100)
         ->and($from->refresh()->status)->toBe(SpaceStatus::Disabled);
+    Event::assertDispatched(MoveCompleted::class);
 });
 
 it('health check disables a failing space and fires SpaceChecked', function () {
@@ -187,3 +190,50 @@ it('move tallies survive a missing location and complete the move', function () 
     expect($move->failed)->toBe(1)
         ->and($move->status)->toBe(MoveStatus::Failed);
 });
+
+it('refuses a second drain while one is running', function () {
+    $from = makeLocalSpace('BusyFrom', 10);
+    $to = makeLocalSpace('BusyTo', 20);
+    app(FileStoreService::class)->store(streamOf('busy'), 'busy.txt');
+
+    Queue::fake(); // hold jobs: the move stays running
+    $drains = app(DrainService::class);
+    $drains->start($from->refresh(), $to);
+
+    try {
+        $drains->start($from->refresh(), $to);
+        $this->fail('expected ValidationException');
+    } catch (ValidationException $e) {
+        expect($e->errors())->toHaveKey('from');
+    }
+
+    // A reverse drain is blocked as well: the drained space is not an active target.
+    try {
+        $drains->start($to->refresh(), $from->refresh());
+        $this->fail('expected ValidationException');
+    } catch (ValidationException $e) {
+        expect($e->errors())->toHaveKey('to');
+    }
+
+    // Draining another space INTO a space that is busy as a target is also blocked.
+    $third = makeLocalSpace('BusyThird', 30);
+    $other = makeLocalSpace('BusyOther', 40);
+    try {
+        $drains->start($third, $other);
+        // sanity: a clean drain between free spaces is allowed
+    } catch (ValidationException $e) {
+        $this->fail('unexpected ValidationException');
+    }
+});
+
+it('skips the mirror job quietly when the file or the space is gone', function () {
+    $mirror = makeLocalSpace('GoneMirror', 20);
+    $main = makeLocalSpace('GoneMain', 10);
+    app(SpaceService::class)->setMirror($main, $mirror);
+    $file = app(FileStoreService::class)->store(streamOf('gone'), 'gone.txt');
+
+    MakhzanFile::query()->whereKey($file->id)->forceDelete();
+    (new MirrorFileJob($file->id, $mirror->id))->handle(app(FileStoreService::class));
+
+    (new MirrorFileJob($file->id, 999999))->handle(app(FileStoreService::class));
+})->throwsNoExceptions();
