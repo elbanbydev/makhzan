@@ -7,6 +7,7 @@ namespace Makhzan\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * A stored file, addressed by content (sha256 + size). One row per unique payload,
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $size
  * @property string $original_name
  * @property string|null $mime
+ * @property Carbon|null $deleted_at
  */
 class MakhzanFile extends Model
 {

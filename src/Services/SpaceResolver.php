@@ -6,20 +6,65 @@ namespace Makhzan\Services;
 
 use Makhzan\Enums\SpaceStatus;
 use Makhzan\Exceptions\NoUsableSpaceException;
+use Makhzan\Models\MakhzanRoutingRule;
 use Makhzan\Models\MakhzanSpace;
 
 /**
- * Chooses the spaces a new file is written to, in fill order: active spaces with a
- * passing check, sorted by priority, filtered by declared capacity and driver limits.
+ * Chooses the spaces a new file is written to. Active routing rules are evaluated
+ * first (ascending priority, first match order); spaces no rule claims follow in
+ * plain fill order. Every candidate is an active space with a passing check that
+ * fits the file.
  */
 class SpaceResolver
 {
     /**
-     * Ordered write candidates for a file of the given size, lowest priority number first.
+     * Ordered write candidates for a file, each with the mirror that applies.
      *
-     * @return list<MakhzanSpace>
+     * @return list<array{space: MakhzanSpace, mirror: MakhzanSpace|null}>
      */
-    public function candidates(int $size): array
+    public function candidates(int $size, string $category = 'general'): array
+    {
+        $picked = [];
+        $out = [];
+
+        foreach (MakhzanRoutingRule::query()->where('is_active', true)->orderBy('priority')->orderBy('id')->get() as $rule) {
+            if (! $rule->matches($size, $category)) {
+                continue;
+            }
+            $space = $rule->space;
+            if ($space === null || isset($picked[$space->id]) || ! $this->writable($space, $size)) {
+                continue; // a broken rule falls through to the next one
+            }
+            $mirror = $rule->mirror;
+            $out[] = ['space' => $space, 'mirror' => $mirror !== null && $this->writable($mirror, $size) ? $mirror : null];
+            $picked[$space->id] = true;
+        }
+
+        foreach ($this->writableSpaces($size) as $space) {
+            if (isset($picked[$space->id])) {
+                continue;
+            }
+            $mirror = $space->mirror;
+            $out[] = ['space' => $space, 'mirror' => $mirror !== null && $this->writable($mirror, $size) ? $mirror : null];
+            $picked[$space->id] = true;
+        }
+
+        return $out;
+    }
+
+    /** The first candidate space, or a NoUsableSpaceException naming the reason. */
+    public function resolve(int $size, string $category = 'general'): MakhzanSpace
+    {
+        $candidates = $this->candidates($size, $category);
+        if ($candidates === []) {
+            throw new NoUsableSpaceException('No active storage space with a passing check can accept this file.');
+        }
+
+        return $candidates[0]['space'];
+    }
+
+    /** @return list<MakhzanSpace> */
+    private function writableSpaces(int $size): array
     {
         /** @var list<MakhzanSpace> */
         return MakhzanSpace::query()
@@ -30,18 +75,6 @@ class SpaceResolver
             ->filter(fn (MakhzanSpace $space) => $this->writable($space, $size))
             ->values()
             ->all();
-
-    }
-
-    /** The first candidate, or a NoUsableSpaceException naming the reason. */
-    public function resolve(int $size): MakhzanSpace
-    {
-        $candidates = $this->candidates($size);
-        if ($candidates === []) {
-            throw new NoUsableSpaceException('No active storage space with a passing check can accept this file.');
-        }
-
-        return $candidates[0];
     }
 
     public function writable(MakhzanSpace $space, int $size): bool

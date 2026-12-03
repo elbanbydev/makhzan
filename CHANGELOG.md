@@ -2,6 +2,13 @@
 
 All notable changes to Makhzan are documented here.
 
+## v0.4.0 - 2026-12-03
+
+### Added
+- Routing rules: steer files to a space by category and optional size range. Active rules are evaluated by ascending priority and add their spaces to the write candidates before the plain fill order; a rule with an optional per-rule mirror; broken rules (missing/full/failing space) fall through. `RuleService` with validated create/update/delete, `Makhzan::rules()`, and `Makhzan::store(..., $category)`.
+- File deletion: `Makhzan::delete()` soft-deletes a file (copies stay), `Makhzan::forceDelete()` removes every copy from its space before deleting the record.
+- `makhzan:prune` command: force-deletes files soft-deleted longer than `--days` (default 30), with `--dry-run`.
+
 ## v0.3.1 - 2026-12-03
 
 ### Added

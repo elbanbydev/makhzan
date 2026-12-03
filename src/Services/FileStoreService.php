@@ -44,7 +44,7 @@ class FileStoreService
      * @throws NoUsableSpaceException when no space can accept the file
      * @throws AllSpacesFailedException when every candidate rejected the write
      */
-    public function store($stream, string $name, ?string $mime = null): MakhzanFile
+    public function store($stream, string $name, ?string $mime = null, string $category = 'general'): MakhzanFile
     {
         [$path, $sha, $size] = $this->spool($stream);
 
@@ -58,13 +58,14 @@ class FileStoreService
                 return $existing;
             }
 
-            $candidates = $this->resolver->candidates($size);
+            $candidates = $this->resolver->candidates($size, $category);
             if ($candidates === []) {
                 throw new NoUsableSpaceException('No active storage space with a passing check can accept this file.');
             }
 
             $failures = [];
-            foreach ($candidates as $index => $space) {
+            foreach ($candidates as $index => $candidate) {
+                $space = $candidate['space'];
                 $driver = $this->drivers->make($space);
                 $key = $this->keyFor($sha);
                 $handle = fopen($path, 'rb');
@@ -75,7 +76,7 @@ class FileStoreService
                     $locator = $driver->put($key, $handle, $mime);
                 } catch (MakhzanException $e) {
                     $failures[$space->id] = $e->getMessage();
-                    $next = $candidates[$index + 1] ?? null;
+                    $next = $candidates[$index + 1]['space'] ?? null;
                     if ($next !== null) {
                         SpaceFailover::dispatch($space, $next, $e->getMessage());
                     }
@@ -92,7 +93,7 @@ class FileStoreService
                     throw $e;
                 }
 
-                $this->afterStore($space, $stored, $size);
+                $this->afterStore($space, $stored, $size, $candidate['mirror']);
 
                 return $stored;
             }
@@ -228,10 +229,10 @@ class FileStoreService
         });
     }
 
-    private function afterStore(MakhzanSpace $space, MakhzanFile $stored, int $size): void
+    private function afterStore(MakhzanSpace $space, MakhzanFile $stored, int $size, ?MakhzanSpace $mirror): void
     {
-        if ($space->mirror_space_id !== null) {
-            MirrorFileJob::dispatch($stored->id, $space->mirror_space_id)->afterCommit();
+        if ($mirror !== null) {
+            MirrorFileJob::dispatch($stored->id, $mirror->id)->afterCommit();
         }
 
         $location = $stored->locations()->where('makhzan_space_id', $space->id)->first();
@@ -258,6 +259,32 @@ class FileStoreService
         if ($beforePercent < $threshold) {
             SpaceCapacityWarning::dispatch($space, $usage['bytes'], $space->capacity_bytes, $percent);
         }
+    }
+
+    /**
+     * Soft-deletes the file. Remote copies stay in place until forceDelete() or
+     * the makhzan:prune command removes them.
+     */
+    public function delete(MakhzanFile $file): void
+    {
+        $file->delete();
+    }
+
+    /**
+     * Permanently removes the file: every remote copy is deleted (best effort),
+     * then the database rows go.
+     */
+    public function forceDelete(MakhzanFile $file): void
+    {
+        foreach ($file->locations()->withTrashed()->with('space')->get() as $location) {
+            /** @var MakhzanSpace|null $space */
+            $space = $location->space;
+            if ($space !== null) {
+                $this->quietDelete($this->drivers->make($space), $location->locator);
+            }
+        }
+        $file->locations()->withTrashed()->forceDelete();
+        $file->forceDelete();
     }
 
     private function findLive(string $sha, int $size): ?MakhzanFile

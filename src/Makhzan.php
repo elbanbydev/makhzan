@@ -11,6 +11,7 @@ use Makhzan\Models\MakhzanSpace;
 use Makhzan\Services\DrainService;
 use Makhzan\Services\FileStoreService;
 use Makhzan\Services\HealthService;
+use Makhzan\Services\RuleService;
 use Makhzan\Services\SpaceService;
 
 /**
@@ -23,6 +24,7 @@ class Makhzan
         private readonly FileStoreService $files,
         private readonly HealthService $health,
         private readonly DrainService $drain,
+        private readonly RuleService $rules,
     ) {}
 
     public function spaces(): SpaceService
@@ -45,14 +47,31 @@ class Makhzan
         return $this->drain;
     }
 
+    public function rules(): RuleService
+    {
+        return $this->rules;
+    }
+
     /**
      * Stores the stream on the first writable space in fill order, with failover.
      *
      * @param  resource  $stream
      */
-    public function store($stream, string $name, ?string $mime = null): MakhzanFile
+    public function store($stream, string $name, ?string $mime = null, string $category = 'general'): MakhzanFile
     {
-        return $this->files->store($stream, $name, $mime);
+        return $this->files->store($stream, $name, $mime, $category);
+    }
+
+    /** Soft-deletes the file; remote copies stay until forceDelete() or makhzan:prune. */
+    public function delete(MakhzanFile $file): void
+    {
+        $this->files->delete($file);
+    }
+
+    /** Permanently removes the file and every remote copy. */
+    public function forceDelete(MakhzanFile $file): void
+    {
+        $this->files->forceDelete($file);
     }
 
     /**

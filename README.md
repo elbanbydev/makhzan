@@ -83,6 +83,39 @@ A space can only leave `disabled` after `check()` passes on its exact current cr
 
 Writes go to the first space that is active, has a passing check, has declared capacity left, and whose driver accepts the file size (Telegram caps at 20 MB). If the write throws, Makhzan dispatches `SpaceFailover` and tries the next candidate. If nothing can take the file: `NoUsableSpaceException`; if every candidate tried and failed: `AllSpacesFailedException` with the per-space reasons.
 
+### Routing rules
+
+Rules steer files to a space by category and size. `Makhzan::store()` takes a category (default `general`):
+
+```php
+Makhzan::store($stream, 'invoice.pdf', 'application/pdf', 'invoices');
+
+Makhzan::rules()->create([
+    'name' => 'Invoices to R2',
+    'category' => 'invoices',        // 'any' matches every category
+    'min_size' => null,              // bytes, optional
+    'max_size' => 5 * 1024 * 1024,   // bytes, optional
+    'makhzan_space_id' => $r2->id,
+    'mirror_space_id' => $b2->id,    // optional per-rule mirror
+    'priority' => 10,                // lower runs first
+]);
+```
+
+Active rules are evaluated by ascending priority; every matching rule adds its space to the write candidates, then spaces no rule claims follow in plain fill order. A rule whose space is gone, full or failing its check falls through to the next one. Update or remove rules with `Makhzan::rules()->update($rule, [...])` and `->delete($rule)`.
+
+### Deleting files
+
+```php
+Makhzan::delete($file);       // soft delete; copies stay on their spaces
+Makhzan::forceDelete($file);  // remove every copy from its space, then the record
+```
+
+```bash
+php artisan makhzan:prune               # force-delete files soft-deleted 30+ days ago
+php artisan makhzan:prune --days=7
+php artisan makhzan:prune --dry-run     # list what would go, delete nothing
+```
+
 ### Health checks
 
 ```php
