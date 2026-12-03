@@ -94,7 +94,11 @@ Makhzan::health()->unhealthy();     // serving spaces whose check no longer matc
 ```bash
 php artisan makhzan:health            # all spaces, non-zero exit on failure
 php artisan makhzan:health --space=3  # one space
+php artisan makhzan:verify            # every recorded copy still exists on its space
+php artisan makhzan:verify --space=3  # one space
 ```
+
+`makhzan:verify` walks the recorded locations, confirms each copy still exists on its space, refreshes `verified_at`, and lists missing or unreachable copies (non-zero exit when any).
 
 Schedule it in `routes/console.php` (or `app/Console/Kernel.php` on Laravel 11):
 

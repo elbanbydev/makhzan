@@ -7,6 +7,7 @@ namespace Makhzan;
 use Illuminate\Support\ServiceProvider;
 use Makhzan\Console\HealthCheckCommand;
 use Makhzan\Console\UsageCommand;
+use Makhzan\Console\VerifyCommand;
 
 class MakhzanServiceProvider extends ServiceProvider
 {
@@ -34,6 +35,7 @@ class MakhzanServiceProvider extends ServiceProvider
             $this->commands([
                 HealthCheckCommand::class,
                 UsageCommand::class,
+                VerifyCommand::class,
             ]);
         }
     }

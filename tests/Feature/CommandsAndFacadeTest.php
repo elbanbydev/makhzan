@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Http;
+use Makhzan\DriverFactory;
 use Makhzan\Enums\SpaceDriver;
 use Makhzan\Enums\SpaceStatus;
 use Makhzan\Facades\Makhzan;
@@ -50,4 +51,21 @@ it('fails the health command when a check fails', function () {
     Http::fake(['api.telegram.org/*' => Http::response(['ok' => false, 'description' => 'x'], 500)]);
 
     $this->artisan('makhzan:health', ['--space' => 'TgFail'])->assertFailed();
+});
+
+it('verifies stored copies and flags missing ones', function () {
+    $space = makeLocalSpace('VerifyMe', 10);
+    $files = app(FileStoreService::class);
+    $file = $files->store(streamOf('verify-bytes'), 'v.txt');
+
+    $this->artisan('makhzan:verify')->assertSuccessful();
+    $this->artisan('makhzan:verify', ['--space' => 'VerifyMe'])->assertSuccessful();
+    $this->artisan('makhzan:verify', ['--space' => 'nope'])->assertFailed();
+
+    // Delete the object behind the package's back.
+    $driver = app(DriverFactory::class)->make($space);
+    $driver->delete($file->locations()->first()->locator);
+
+    $this->artisan('makhzan:verify')->assertFailed();
+    expect($file->locations()->first()->verified_at)->not->toBeNull();
 });

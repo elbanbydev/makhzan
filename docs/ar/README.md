@@ -92,7 +92,11 @@ Makhzan::health()->unhealthy();     // المساحات العاملة التي 
 ```bash
 php artisan makhzan:health            # كل المساحات، ورمز خروج غير صفري عند الفشل
 php artisan makhzan:health --space=3  # مساحة واحدة
+php artisan makhzan:verify            # التحقق أن كل نسخة مسجلة ما زالت موجودة في مساحتها
+php artisan makhzan:verify --space=3  # مساحة واحدة
 ```
+
+أمر `makhzan:verify` يمر على النسخ المسجلة ويتأكد أن كل نسخة ما زالت موجودة في مساحتها، ويحدّث `verified_at`، ويعرض النسخ المفقودة أو المساحات التي تعذّر الوصول إليها (رمز خروج غير صفري عند وجود أي منها).
 
 اجدوله في `routes/console.php` (أو `app/Console/Kernel.php` في Laravel 11):
 

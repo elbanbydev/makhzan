@@ -2,6 +2,11 @@
 
 All notable changes to Makhzan are documented here.
 
+## v0.3.0 - 2026-12-03
+
+### Added
+- `makhzan:verify` command: walks every recorded copy (optionally one space), checks it still exists on its space, refreshes `verified_at`, lists missing/unreachable copies and exits non-zero when any are found.
+
 ## v0.2.0 - 2026-12-03
 
 ### Fixed
