@@ -117,7 +117,14 @@ Makhzan picks the first live copy (in fill order) whose driver supports signing;
 
 ```php
 Makhzan::delete($file);       // soft delete; copies stay on their spaces
+Makhzan::restore($file);      // undo a soft delete (throws when no copy is left)
 Makhzan::forceDelete($file);  // remove every copy from its space, then the record
+```
+
+Copy every file from one space onto another without touching the source (each new copy is SHA-256 verified):
+
+```bash
+php artisan makhzan:replicate 1 2     # from space 1 to space 2
 ```
 
 ```bash

@@ -115,7 +115,14 @@ $url = Makhzan::temporaryUrl($file, 10); // صالح 10 دقائق، أو null �
 
 ```php
 Makhzan::delete($file);       // حذف مؤقت؛ تبقى النسخ على مساحاتها
+Makhzan::restore($file);      // تراجع عن الحذف المؤقت (يرمي استثناء إذا لم تبق أي نسخة)
 Makhzan::forceDelete($file);  // حذف كل نسخة من مساحتها ثم السجل
+```
+
+نسخ كل ملف من مساحة إلى أخرى دون المساس بالمصدر (كل نسخة جديدة تتحقق بـ SHA-256):
+
+```bash
+php artisan makhzan:replicate 1 2     // من المساحة 1 إلى المساحة 2
 ```
 
 ```bash

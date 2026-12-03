@@ -75,6 +75,12 @@ class Makhzan
         return $this->files->temporaryUrl($file, $minutes);
     }
 
+    /** Undoes a soft delete; throws when no copy is left to restore. */
+    public function restore(MakhzanFile $file): MakhzanFile
+    {
+        return $this->files->restore($file);
+    }
+
     /** Soft-deletes the file; remote copies stay until forceDelete() or makhzan:prune. */
     public function delete(MakhzanFile $file): void
     {

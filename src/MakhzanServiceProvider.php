@@ -8,6 +8,7 @@ use Illuminate\Support\ServiceProvider;
 use Makhzan\Console\GcCommand;
 use Makhzan\Console\HealthCheckCommand;
 use Makhzan\Console\PruneCommand;
+use Makhzan\Console\ReplicateCommand;
 use Makhzan\Console\UsageCommand;
 use Makhzan\Console\VerifyCommand;
 
@@ -38,6 +39,7 @@ class MakhzanServiceProvider extends ServiceProvider
                 GcCommand::class,
                 HealthCheckCommand::class,
                 PruneCommand::class,
+                ReplicateCommand::class,
                 UsageCommand::class,
                 VerifyCommand::class,
             ]);

@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static \Makhzan\Services\GcService gc()
  * @method static string|null temporaryUrl(\Makhzan\Models\MakhzanFile $file, int $minutes = 5)
  * @method static \Makhzan\Models\MakhzanFile store($stream, string $name, ?string $mime = null, string $category = 'general')
+ * @method static \Makhzan\Models\MakhzanFile restore(\Makhzan\Models\MakhzanFile $file)
  * @method static void delete(\Makhzan\Models\MakhzanFile $file)
  * @method static void forceDelete(\Makhzan\Models\MakhzanFile $file)
  * @method static array{stream: resource, space: \Makhzan\Models\MakhzanSpace} read(\Makhzan\Models\MakhzanFile $file)

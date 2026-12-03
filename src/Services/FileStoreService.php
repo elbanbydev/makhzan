@@ -301,6 +301,23 @@ class FileStoreService
     }
 
     /**
+     * Undoes a soft delete. The remote copies were left in place by delete(), so
+     * restoring only touches the record; it throws when every copy is already gone.
+     */
+    public function restore(MakhzanFile $file): MakhzanFile
+    {
+        if (! $file->trashed()) {
+            return $file;
+        }
+        if ($file->locations()->count() === 0) {
+            throw new MakhzanException('The file has no copies left to restore.');
+        }
+        $file->restore();
+
+        return $file;
+    }
+
+    /**
      * Permanently removes the file: every remote copy is deleted (best effort),
      * then the database rows go.
      */

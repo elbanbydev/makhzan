@@ -2,6 +2,12 @@
 
 All notable changes to Makhzan are documented here.
 
+## v0.6.0 - 2026-12-03
+
+### Added
+- Restore: `Makhzan::restore($file)` undoes a soft delete; it throws when every copy is already gone. Restoring a live file is a no-op.
+- `makhzan:replicate <from> <to>`: copies every file on one space to another, SHA-256 verified, source untouched; existing copies are skipped and failures are listed per file (non-zero exit when any fail).
+
 ## v0.5.0 - 2026-12-03
 
 ### Added
