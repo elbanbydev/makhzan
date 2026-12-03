@@ -2,6 +2,11 @@
 
 All notable changes to Makhzan are documented here.
 
+## Unreleased
+
+### Docs
+- Refreshed the package description (composer.json + GitHub) and the README (EN + AR) feature overview so the public face reflects everything through v0.6.0: routing rules, temporary URLs, integrity verification, lifecycle commands and replication.
+
 ## v0.6.0 - 2026-12-03
 
 ### Added

@@ -1,6 +1,6 @@
 {
     "name": "elbanbydev/makhzan",
-    "description": "Makhzan (مخزن) - organize your Laravel app's storage spaces (local, S3-compatible like Cloudflare R2 and Backblaze B2, Google Drive, Telegram) behind one content-addressed store with per-space priorities, usage visibility, health checks, automatic failover, capacity warnings, mirroring and safe background drains. Experimental.",
+    "description": "Makhzan (مخزن) - organize your Laravel app's storage spaces (local, S3-compatible like Cloudflare R2 and Backblaze B2, Google Drive, Telegram) behind one content-addressed store with per-space priorities, category routing rules, usage visibility, health checks, automatic failover, capacity warnings, mirroring, safe background drains, bulk replication, temporary URLs, integrity verification and a full file lifecycle. Experimental.",
     "keywords": [
         "laravel",
         "storage",
