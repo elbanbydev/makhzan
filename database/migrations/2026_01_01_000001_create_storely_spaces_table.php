@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('makhzan_spaces', function (Blueprint $table) {
+        Schema::create('storely_spaces', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100);
             $table->string('driver', 20);
@@ -31,12 +31,12 @@ return new class extends Migration
             $table->softDeletes();
 
             $table->index(['status', 'priority']);
-            $table->foreign('mirror_space_id')->references('id')->on('makhzan_spaces')->nullOnDelete();
+            $table->foreign('mirror_space_id')->references('id')->on('storely_spaces')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('makhzan_spaces');
+        Schema::dropIfExists('storely_spaces');
     }
 };

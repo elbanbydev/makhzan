@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Services;
+namespace Storely\Services;
 
 use Illuminate\Support\Facades\DB;
-use Makhzan\Contracts\StorageDriver;
-use Makhzan\Contracts\SupportsTemporaryUrls;
-use Makhzan\DriverFactory;
-use Makhzan\Enums\LocationRole;
-use Makhzan\Enums\SpaceStatus;
-use Makhzan\Events\FileStored;
-use Makhzan\Events\SpaceCapacityWarning;
-use Makhzan\Events\SpaceFailover;
-use Makhzan\Exceptions\AllSpacesFailedException;
-use Makhzan\Exceptions\MakhzanException;
-use Makhzan\Exceptions\NoUsableSpaceException;
-use Makhzan\Jobs\MirrorFileJob;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Models\MakhzanFileLocation;
-use Makhzan\Models\MakhzanSpace;
+use Storely\Contracts\StorageDriver;
+use Storely\Contracts\SupportsTemporaryUrls;
+use Storely\DriverFactory;
+use Storely\Enums\LocationRole;
+use Storely\Enums\SpaceStatus;
+use Storely\Events\FileStored;
+use Storely\Events\SpaceCapacityWarning;
+use Storely\Events\SpaceFailover;
+use Storely\Exceptions\AllSpacesFailedException;
+use Storely\Exceptions\NoUsableSpaceException;
+use Storely\Exceptions\StorelyException;
+use Storely\Jobs\MirrorFileJob;
+use Storely\Models\StorelyFile;
+use Storely\Models\StorelyFileLocation;
+use Storely\Models\StorelySpace;
 use Throwable;
 
 /**
@@ -45,7 +45,7 @@ class FileStoreService
      * @throws NoUsableSpaceException when no space can accept the file
      * @throws AllSpacesFailedException when every candidate rejected the write
      */
-    public function store($stream, string $name, ?string $mime = null, string $category = 'general'): MakhzanFile
+    public function store($stream, string $name, ?string $mime = null, string $category = 'general'): StorelyFile
     {
         [$path, $sha, $size] = $this->spool($stream);
 
@@ -71,11 +71,11 @@ class FileStoreService
                 $key = $this->keyFor($sha);
                 $handle = fopen($path, 'rb');
                 if ($handle === false) {
-                    throw new MakhzanException('Could not re-open the spooled upload.');
+                    throw new StorelyException('Could not re-open the spooled upload.');
                 }
                 try {
                     $locator = $driver->put($key, $handle, $mime);
-                } catch (MakhzanException $e) {
+                } catch (StorelyException $e) {
                     $failures[$space->id] = $e->getMessage();
                     $next = $candidates[$index + 1]['space'] ?? null;
                     if ($next !== null) {
@@ -108,40 +108,40 @@ class FileStoreService
     /**
      * Opens the file, trying the primary location first and then the mirrors.
      *
-     * @return array{stream: resource, space: MakhzanSpace}
+     * @return array{stream: resource, space: StorelySpace}
      */
-    public function read(MakhzanFile $file, ?int $excludeSpaceId = null): array
+    public function read(StorelyFile $file, ?int $excludeSpaceId = null): array
     {
         $locations = $file->locations()->with('space')->get()
-            ->filter(fn (MakhzanFileLocation $l) => $l->space !== null && $l->space->status !== SpaceStatus::Disabled && $l->makhzan_space_id !== $excludeSpaceId)
-            ->sortBy(fn (MakhzanFileLocation $l) => $l->role === LocationRole::Primary ? 0 : 1);
+            ->filter(fn (StorelyFileLocation $l) => $l->space !== null && $l->space->status !== SpaceStatus::Disabled && $l->storely_space_id !== $excludeSpaceId)
+            ->sortBy(fn (StorelyFileLocation $l) => $l->role === LocationRole::Primary ? 0 : 1);
 
         foreach ($locations as $location) {
-            /** @var MakhzanSpace $space */
+            /** @var StorelySpace $space */
             $space = $location->space;
             try {
                 return ['stream' => $this->drivers->make($space)->read($location->locator), 'space' => $space];
-            } catch (MakhzanException) {
+            } catch (StorelyException) {
                 continue; // failover to the next copy
             }
         }
 
-        throw new MakhzanException('No copy of the file is currently available.');
+        throw new StorelyException('No copy of the file is currently available.');
     }
 
     /**
      * Copies the file to another space and verifies the copy by SHA-256. Idempotent.
      */
-    public function copyTo(MakhzanFile $file, MakhzanSpace $target, LocationRole $role = LocationRole::Mirror): MakhzanFileLocation
+    public function copyTo(StorelyFile $file, StorelySpace $target, LocationRole $role = LocationRole::Mirror): StorelyFileLocation
     {
-        if ($existing = MakhzanFileLocation::query()->where('makhzan_file_id', $file->id)->where('makhzan_space_id', $target->id)->first()) {
+        if ($existing = StorelyFileLocation::query()->where('storely_file_id', $file->id)->where('storely_space_id', $target->id)->first()) {
             return $existing;
         }
         if (! $target->status->acceptsWrites()) {
-            throw new MakhzanException('The target space does not accept writes.');
+            throw new StorelyException('The target space does not accept writes.');
         }
         if (($max = $target->driver->maxFileBytes()) !== null && $file->size > $max) {
-            throw new MakhzanException('The file is larger than this space\'s per-file limit.');
+            throw new StorelyException('The file is larger than this space\'s per-file limit.');
         }
 
         $source = $this->read($file, $target->id)['stream'];
@@ -152,11 +152,11 @@ class FileStoreService
         try {
             [$sha, $size] = $this->hashStream($driver->read($locator));
             if ($sha !== $file->sha256 || $size !== $file->size) {
-                throw new MakhzanException('SHA-256 verification of the new copy failed.');
+                throw new StorelyException('SHA-256 verification of the new copy failed.');
             }
 
-            return DB::transaction(function () use ($file, $target, $locator, $role): MakhzanFileLocation {
-                $dup = MakhzanFileLocation::query()->where('makhzan_file_id', $file->id)->where('makhzan_space_id', $target->id)->lockForUpdate()->first();
+            return DB::transaction(function () use ($file, $target, $locator, $role): StorelyFileLocation {
+                $dup = StorelyFileLocation::query()->where('storely_file_id', $file->id)->where('storely_space_id', $target->id)->lockForUpdate()->first();
 
                 return $dup ?? $this->addLocation($file, $target, $locator, $role);
             });
@@ -169,12 +169,12 @@ class FileStoreService
     /**
      * Moves one location to another space. The old copy is deleted only after the new one is verified.
      */
-    public function move(MakhzanFileLocation $from, MakhzanSpace $to): void
+    public function move(StorelyFileLocation $from, StorelySpace $to): void
     {
-        if ($from->makhzan_space_id === $to->id) {
+        if ($from->storely_space_id === $to->id) {
             return;
         }
-        /** @var MakhzanFile $file */
+        /** @var StorelyFile $file */
         $file = $from->file;
 
         $new = $this->copyTo($file, $to, $from->role);
@@ -182,21 +182,21 @@ class FileStoreService
             $new->forceFill(['role' => LocationRole::Primary])->save();
         }
 
-        /** @var MakhzanSpace $fromSpace */
+        /** @var StorelySpace $fromSpace */
         $fromSpace = $from->space;
         $this->drivers->make($fromSpace)->delete($from->locator);
         $from->delete();
     }
 
     /** Removes one copy. The last copy of a live file cannot be removed this way. */
-    public function removeLocation(MakhzanFileLocation $location): void
+    public function removeLocation(StorelyFileLocation $location): void
     {
-        /** @var MakhzanFile $file */
+        /** @var StorelyFile $file */
         $file = $location->file;
         if ($file->locations()->count() <= 1) {
-            throw new MakhzanException('This is the last copy of the file.');
+            throw new StorelyException('This is the last copy of the file.');
         }
-        /** @var MakhzanSpace $space */
+        /** @var StorelySpace $space */
         $space = $location->space;
         $this->drivers->make($space)->delete($location->locator);
         $wasPrimary = $location->role === LocationRole::Primary;
@@ -207,18 +207,18 @@ class FileStoreService
         }
     }
 
-    private function record(string $sha, int $size, string $name, ?string $mime, MakhzanSpace $space, StorageDriver $driver, string $locator): MakhzanFile
+    private function record(string $sha, int $size, string $name, ?string $mime, StorelySpace $space, StorageDriver $driver, string $locator): StorelyFile
     {
-        return DB::transaction(function () use ($sha, $size, $name, $mime, $space, $driver, $locator): MakhzanFile {
+        return DB::transaction(function () use ($sha, $size, $name, $mime, $space, $driver, $locator): StorelyFile {
             // Another upload of the same bytes may have won while we were uploading.
-            $winner = MakhzanFile::query()->where('sha256', $sha)->where('size', $size)->lockForUpdate()->first();
+            $winner = StorelyFile::query()->where('sha256', $sha)->where('size', $size)->lockForUpdate()->first();
             if ($winner !== null && $winner->locations()->exists()) {
                 $this->quietDelete($driver, $locator);
 
                 return $winner;
             }
 
-            $file = $winner ?? new MakhzanFile;
+            $file = $winner ?? new StorelyFile;
             $file->fill(['original_name' => $this->cleanName($name), 'mime' => $mime]);
             $file->sha256 = $sha;
             $file->size = $size;
@@ -230,13 +230,13 @@ class FileStoreService
         });
     }
 
-    private function afterStore(MakhzanSpace $space, MakhzanFile $stored, int $size, ?MakhzanSpace $mirror): void
+    private function afterStore(StorelySpace $space, StorelyFile $stored, int $size, ?StorelySpace $mirror): void
     {
         if ($mirror !== null) {
             MirrorFileJob::dispatch($stored->id, $mirror->id)->afterCommit();
         }
 
-        $location = $stored->locations()->where('makhzan_space_id', $space->id)->first();
+        $location = $stored->locations()->where('storely_space_id', $space->id)->first();
         if ($location !== null) {
             FileStored::dispatch($stored, $location, false);
         }
@@ -245,7 +245,7 @@ class FileStoreService
     }
 
     /** Fires SpaceCapacityWarning only when this write crossed the configured line. */
-    private function warnIfCapacityCrossed(MakhzanSpace $space, int $justWritten): void
+    private function warnIfCapacityCrossed(StorelySpace $space, int $justWritten): void
     {
         if ($space->capacity_bytes === null) {
             return;
@@ -266,13 +266,13 @@ class FileStoreService
      * A short-lived URL to one live copy, from the first space (in fill order)
      * whose driver can sign one. Null when no copy can produce a URL.
      */
-    public function temporaryUrl(MakhzanFile $file, int $minutes = 5): ?string
+    public function temporaryUrl(StorelyFile $file, int $minutes = 5): ?string
     {
         $expiresAt = now()->addMinutes(max(1, min(10080, $minutes)));
         $locations = $file->locations()->with('space')->get()
-            ->sortBy(fn (MakhzanFileLocation $l) => $l->space instanceof MakhzanSpace ? $l->space->priority : PHP_INT_MAX);
+            ->sortBy(fn (StorelyFileLocation $l) => $l->space instanceof StorelySpace ? $l->space->priority : PHP_INT_MAX);
         foreach ($locations as $location) {
-            /** @var MakhzanSpace|null $space */
+            /** @var StorelySpace|null $space */
             $space = $location->space;
             if ($space === null) {
                 continue;
@@ -283,7 +283,7 @@ class FileStoreService
             }
             try {
                 return $driver->temporaryUrl($location->locator, $expiresAt);
-            } catch (MakhzanException) {
+            } catch (StorelyException) {
                 continue; // this copy cannot sign; try the next one
             }
         }
@@ -293,9 +293,9 @@ class FileStoreService
 
     /**
      * Soft-deletes the file. Remote copies stay in place until forceDelete() or
-     * the makhzan:prune command removes them.
+     * the storely:prune command removes them.
      */
-    public function delete(MakhzanFile $file): void
+    public function delete(StorelyFile $file): void
     {
         $file->delete();
     }
@@ -304,13 +304,13 @@ class FileStoreService
      * Undoes a soft delete. The remote copies were left in place by delete(), so
      * restoring only touches the record; it throws when every copy is already gone.
      */
-    public function restore(MakhzanFile $file): MakhzanFile
+    public function restore(StorelyFile $file): StorelyFile
     {
         if (! $file->trashed()) {
             return $file;
         }
         if ($file->locations()->count() === 0) {
-            throw new MakhzanException('The file has no copies left to restore.');
+            throw new StorelyException('The file has no copies left to restore.');
         }
         $file->restore();
 
@@ -321,10 +321,10 @@ class FileStoreService
      * Permanently removes the file: every remote copy is deleted (best effort),
      * then the database rows go.
      */
-    public function forceDelete(MakhzanFile $file): void
+    public function forceDelete(StorelyFile $file): void
     {
         foreach ($file->locations()->withTrashed()->with('space')->get() as $location) {
-            /** @var MakhzanSpace|null $space */
+            /** @var StorelySpace|null $space */
             $space = $location->space;
             if ($space !== null) {
                 $this->quietDelete($this->drivers->make($space), $location->locator);
@@ -334,23 +334,23 @@ class FileStoreService
         $file->forceDelete();
     }
 
-    private function findLive(string $sha, int $size): ?MakhzanFile
+    private function findLive(string $sha, int $size): ?StorelyFile
     {
-        $file = MakhzanFile::query()->where('sha256', $sha)->where('size', $size)->first();
+        $file = StorelyFile::query()->where('sha256', $sha)->where('size', $size)->first();
 
         return $file && $file->locations()->exists() ? $file : null;
     }
 
-    private function addLocation(MakhzanFile $file, MakhzanSpace $space, string $locator, LocationRole $role): MakhzanFileLocation
+    private function addLocation(StorelyFile $file, StorelySpace $space, string $locator, LocationRole $role): StorelyFileLocation
     {
         // The unique (file, space) row may exist soft-deleted from an earlier move: reuse it.
-        $location = MakhzanFileLocation::withTrashed()->where('makhzan_file_id', $file->id)->where('makhzan_space_id', $space->id)->first();
+        $location = StorelyFileLocation::withTrashed()->where('storely_file_id', $file->id)->where('storely_space_id', $space->id)->first();
         if ($location?->trashed()) {
             $location->restore();
         }
-        $location ??= new MakhzanFileLocation;
-        $location->makhzan_file_id = $file->id;
-        $location->makhzan_space_id = $space->id;
+        $location ??= new StorelyFileLocation;
+        $location->storely_file_id = $file->id;
+        $location->storely_space_id = $space->id;
         $location->locator = $locator;
         $location->role = $role;
         $location->verified_at = now();
@@ -388,16 +388,16 @@ class FileStoreService
     {
         $path = tempnam(sys_get_temp_dir(), 'mkz');
         if ($path === false) {
-            throw new MakhzanException('Could not create a temporary spool file.');
+            throw new StorelyException('Could not create a temporary spool file.');
         }
         $out = fopen($path, 'wb');
         if ($out === false) {
             @unlink($path);
-            throw new MakhzanException('Could not open the spool file.');
+            throw new StorelyException('Could not open the spool file.');
         }
         $ctx = hash_init('sha256');
         $size = 0;
-        $max = (int) config('makhzan.max_upload_bytes');
+        $max = (int) config('storely.max_upload_bytes');
         while (! feof($stream)) {
             $chunk = fread($stream, 1024 * 1024);
             if ($chunk === false || $chunk === '') {
@@ -407,7 +407,7 @@ class FileStoreService
             if ($size > $max) {
                 fclose($out);
                 @unlink($path);
-                throw new MakhzanException('The file is larger than the allowed maximum.');
+                throw new StorelyException('The file is larger than the allowed maximum.');
             }
             hash_update($ctx, $chunk);
             fwrite($out, $chunk);
@@ -415,7 +415,7 @@ class FileStoreService
         fclose($out);
         if ($size === 0) {
             @unlink($path);
-            throw new MakhzanException('The file is empty.');
+            throw new StorelyException('The file is empty.');
         }
 
         return [$path, hash_final($ctx), $size];

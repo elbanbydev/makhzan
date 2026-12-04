@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('makhzan_routing_rules', function (Blueprint $table) {
+        Schema::create('storely_routing_rules', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100);
             // Lower number is evaluated first.
@@ -19,20 +19,20 @@ return new class extends Migration
             $table->string('category', 50)->default('any');
             $table->unsignedBigInteger('min_size')->nullable();
             $table->unsignedBigInteger('max_size')->nullable();
-            $table->unsignedBigInteger('makhzan_space_id');
+            $table->unsignedBigInteger('storely_space_id');
             $table->unsignedBigInteger('mirror_space_id')->nullable();
             $table->boolean('is_active')->default(true);
             $table->timestamps();
             $table->softDeletes();
 
             $table->index(['is_active', 'priority']);
-            $table->foreign('makhzan_space_id')->references('id')->on('makhzan_spaces')->cascadeOnDelete();
-            $table->foreign('mirror_space_id')->references('id')->on('makhzan_spaces')->nullOnDelete();
+            $table->foreign('storely_space_id')->references('id')->on('storely_spaces')->cascadeOnDelete();
+            $table->foreign('mirror_space_id')->references('id')->on('storely_spaces')->nullOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('makhzan_routing_rules');
+        Schema::dropIfExists('storely_routing_rules');
     }
 };

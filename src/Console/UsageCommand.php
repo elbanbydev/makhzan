@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Console;
+namespace Storely\Console;
 
 use Illuminate\Console\Command;
-use Makhzan\Models\MakhzanSpace;
-use Makhzan\Services\SpaceService;
+use Storely\Models\StorelySpace;
+use Storely\Services\SpaceService;
 
 class UsageCommand extends Command
 {
     /** @var string */
-    protected $signature = 'makhzan:usage';
+    protected $signature = 'storely:usage';
 
     /** @var string */
     protected $description = 'Show usage per storage space (files, bytes, percent of capacity).';
@@ -19,7 +19,7 @@ class UsageCommand extends Command
     public function handle(SpaceService $spaces): int
     {
         $rows = [];
-        foreach (MakhzanSpace::query()->orderBy('priority')->orderBy('id')->get() as $space) {
+        foreach (StorelySpace::query()->orderBy('priority')->orderBy('id')->get() as $space) {
             $u = $spaces->usage($space);
             $rows[] = [
                 $space->id,

@@ -15,7 +15,7 @@ All three gates must pass before a PR. Add tests for every behavior change.
 
 - `declare(strict_types=1)` in every PHP file.
 - Credentials and secrets are never logged, serialized, or returned by the API.
-- Driver errors are wrapped in `MakhzanException` with a message that never includes credentials or tokens.
+- Driver errors are wrapped in `StorelyException` with a message that never includes credentials or tokens.
 - Database changes come with a new migration; published migrations are never edited.
 
 ## Reporting security issues

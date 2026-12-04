@@ -6,19 +6,19 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
-use Makhzan\Enums\MoveStatus;
-use Makhzan\Enums\SpaceDriver;
-use Makhzan\Enums\SpaceStatus;
-use Makhzan\Events\MoveCompleted;
-use Makhzan\Events\SpaceCapacityWarning;
-use Makhzan\Events\SpaceChecked;
-use Makhzan\Jobs\MirrorFileJob;
-use Makhzan\Jobs\MoveLocationJob;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Services\DrainService;
-use Makhzan\Services\FileStoreService;
-use Makhzan\Services\HealthService;
-use Makhzan\Services\SpaceService;
+use Storely\Enums\MoveStatus;
+use Storely\Enums\SpaceDriver;
+use Storely\Enums\SpaceStatus;
+use Storely\Events\MoveCompleted;
+use Storely\Events\SpaceCapacityWarning;
+use Storely\Events\SpaceChecked;
+use Storely\Jobs\MirrorFileJob;
+use Storely\Jobs\MoveLocationJob;
+use Storely\Models\StorelyFile;
+use Storely\Services\DrainService;
+use Storely\Services\FileStoreService;
+use Storely\Services\HealthService;
+use Storely\Services\SpaceService;
 
 it('mirrors new writes to the mirror space through a queued job', function () {
     Queue::fake();
@@ -39,7 +39,7 @@ it('the mirror job copies the file to the mirror space', function () {
     $file = app(FileStoreService::class)->store(streamOf('mirror-me-2'), 'm2.txt');
 
     expect($file->locations()->count())->toBe(2)
-        ->and($file->locations()->where('makhzan_space_id', $mirror->id)->first()->role->value)->toBe('mirror');
+        ->and($file->locations()->where('storely_space_id', $mirror->id)->first()->role->value)->toBe('mirror');
 });
 
 it('drains a space into another in the background and parks it', function () {
@@ -50,7 +50,7 @@ it('drains a space into another in the background and parks it', function () {
 
     $a = $files->store(streamOf('drain-a'), 'a.txt');
     $b = $files->store(streamOf('drain-b'), 'b.txt');
-    expect($a->locations()->first()->makhzan_space_id)->toBe($from->id);
+    expect($a->locations()->first()->storely_space_id)->toBe($from->id);
 
     $move = app(DrainService::class)->start($from, $to);
 
@@ -60,8 +60,8 @@ it('drains a space into another in the background and parks it', function () {
         ->and($move->failed)->toBe(0)
         ->and($from->refresh()->status)->toBe(SpaceStatus::Disabled)
         ->and($from->locations()->count())->toBe(0)
-        ->and($a->refresh()->locations()->first()->makhzan_space_id)->toBe($to->id)
-        ->and($b->refresh()->locations()->first()->makhzan_space_id)->toBe($to->id);
+        ->and($a->refresh()->locations()->first()->storely_space_id)->toBe($to->id)
+        ->and($b->refresh()->locations()->first()->storely_space_id)->toBe($to->id);
 
     Event::assertDispatched(MoveCompleted::class);
 });
@@ -232,7 +232,7 @@ it('skips the mirror job quietly when the file or the space is gone', function (
     app(SpaceService::class)->setMirror($main, $mirror);
     $file = app(FileStoreService::class)->store(streamOf('gone'), 'gone.txt');
 
-    MakhzanFile::query()->whereKey($file->id)->forceDelete();
+    StorelyFile::query()->whereKey($file->id)->forceDelete();
     (new MirrorFileJob($file->id, $mirror->id))->handle(app(FileStoreService::class));
 
     (new MirrorFileJob($file->id, 999999))->handle(app(FileStoreService::class));

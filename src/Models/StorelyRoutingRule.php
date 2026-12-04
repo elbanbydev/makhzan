@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Models;
+namespace Storely\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,17 +19,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $category
  * @property int|null $min_size
  * @property int|null $max_size
- * @property int $makhzan_space_id
+ * @property int $storely_space_id
  * @property int|null $mirror_space_id
  * @property bool $is_active
  */
-class MakhzanRoutingRule extends Model
+class StorelyRoutingRule extends Model
 {
     use SoftDeletes;
 
     public const ANY = 'any';
 
-    protected $table = 'makhzan_routing_rules';
+    protected $table = 'storely_routing_rules';
 
     /** @var array<string, mixed> */
     protected $attributes = ['priority' => 100, 'category' => 'any', 'is_active' => true];
@@ -44,16 +44,16 @@ class MakhzanRoutingRule extends Model
         ];
     }
 
-    /** @return BelongsTo<MakhzanSpace, $this> */
+    /** @return BelongsTo<StorelySpace, $this> */
     public function space(): BelongsTo
     {
-        return $this->belongsTo(MakhzanSpace::class, 'makhzan_space_id');
+        return $this->belongsTo(StorelySpace::class, 'storely_space_id');
     }
 
-    /** @return BelongsTo<MakhzanSpace, $this> */
+    /** @return BelongsTo<StorelySpace, $this> */
     public function mirror(): BelongsTo
     {
-        return $this->belongsTo(MakhzanSpace::class, 'mirror_space_id');
+        return $this->belongsTo(StorelySpace::class, 'mirror_space_id');
     }
 
     public function matches(int $size, string $category): bool

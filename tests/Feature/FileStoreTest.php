@@ -4,20 +4,20 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
-use Makhzan\DriverFactory;
-use Makhzan\Enums\LocationRole;
-use Makhzan\Enums\SpaceDriver;
-use Makhzan\Enums\SpaceStatus;
-use Makhzan\Events\FileStored;
-use Makhzan\Events\SpaceFailover;
-use Makhzan\Exceptions\AllSpacesFailedException;
-use Makhzan\Exceptions\MakhzanException;
-use Makhzan\Exceptions\NoUsableSpaceException;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Services\FileStoreService;
-use Makhzan\Services\SpaceService;
+use Storely\DriverFactory;
+use Storely\Enums\LocationRole;
+use Storely\Enums\SpaceDriver;
+use Storely\Enums\SpaceStatus;
+use Storely\Events\FileStored;
+use Storely\Events\SpaceFailover;
+use Storely\Exceptions\AllSpacesFailedException;
+use Storely\Exceptions\NoUsableSpaceException;
+use Storely\Exceptions\StorelyException;
+use Storely\Models\StorelyFile;
+use Storely\Services\FileStoreService;
+use Storely\Services\SpaceService;
 
-function store(string $contents, string $name = 'file.txt'): MakhzanFile
+function store(string $contents, string $name = 'file.txt'): StorelyFile
 {
     return app(FileStoreService::class)->store(streamOf($contents), $name);
 }
@@ -30,7 +30,7 @@ it('stores a file on the first writable space in fill order and reads it back', 
     $file = store('priority-test', 'report.pdf');
 
     expect($file->locations)->toHaveCount(1)
-        ->and($file->locations->first()->makhzan_space_id)->toBe($a->id)
+        ->and($file->locations->first()->storely_space_id)->toBe($a->id)
         ->and($file->sha256)->toBe(hash('sha256', 'priority-test'))
         ->and($file->original_name)->toBe('report.pdf');
 
@@ -47,7 +47,7 @@ it('deduplicates identical content', function () {
     $second = store('same-bytes', 'b.txt');
 
     expect($second->id)->toBe($first->id)
-        ->and(MakhzanFile::count())->toBe(1);
+        ->and(StorelyFile::count())->toBe(1);
 });
 
 it('skips a full space and fills the next one', function () {
@@ -56,7 +56,7 @@ it('skips a full space and fills the next one', function () {
 
     $file = store('more-than-five-bytes');
 
-    expect($file->locations->first()->makhzan_space_id)->toBe($next->id);
+    expect($file->locations->first()->storely_space_id)->toBe($next->id);
 });
 
 it('fails over to the next space when the first write fails', function () {
@@ -71,7 +71,7 @@ it('fails over to the next space when the first write fails', function () {
 
     $file = store('failover-bytes');
 
-    expect($file->locations->first()->makhzan_space_id)->toBe($local->id);
+    expect($file->locations->first()->storely_space_id)->toBe($local->id);
     Event::assertDispatched(SpaceFailover::class, fn ($e) => $e->from->id === $tg->id && $e->to->id === $local->id);
 });
 
@@ -97,14 +97,14 @@ it('throws AllSpacesFailedException with per-space reasons when every write fail
 it('rejects empty and oversized uploads', function () {
     makeLocalSpace('Limits');
     store('');
-})->throws(MakhzanException::class, 'empty');
+})->throws(StorelyException::class, 'empty');
 
 it('enforces the configured upload limit', function () {
-    config()->set('makhzan.max_upload_bytes', 10);
+    config()->set('storely.max_upload_bytes', 10);
     makeLocalSpace('Limits2');
 
     store(str_repeat('a', 11));
-})->throws(MakhzanException::class, 'maximum');
+})->throws(StorelyException::class, 'maximum');
 
 it('respects the telegram per-file limit when routing', function () {
     Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1, 'document' => ['file_id' => 'F']]])]);
@@ -116,7 +116,7 @@ it('respects the telegram per-file limit when routing', function () {
 
     $file = store(str_repeat('a', 21 * 1024 * 1024)); // over telegram's 20 MB cap
 
-    expect($file->locations->first()->makhzan_space_id)->toBe($local->id);
+    expect($file->locations->first()->storely_space_id)->toBe($local->id);
 });
 
 it('reads through a mirror when the primary copy is gone', function () {
@@ -129,7 +129,7 @@ it('reads through a mirror when the primary copy is gone', function () {
     expect($file->locations()->count())->toBe(2);
 
     // Wipe the primary space's objects.
-    $primaryLocation = $file->locations()->where('makhzan_space_id', $a->id)->first();
+    $primaryLocation = $file->locations()->where('storely_space_id', $a->id)->first();
     $files->removeLocation($primaryLocation);
 
     $read = $files->read($file->refresh());
@@ -164,7 +164,7 @@ it('moves a location and deletes the old copy', function () {
     $files->move($location, $b);
 
     expect($file->locations()->count())->toBe(1)
-        ->and($file->locations()->first()->makhzan_space_id)->toBe($b->id);
+        ->and($file->locations()->first()->storely_space_id)->toBe($b->id);
     $fromDriver = app(DriverFactory::class)->make($a);
     expect($fromDriver->exists($oldLocator))->toBeFalse();
 });
@@ -174,7 +174,7 @@ it('refuses to remove the last copy', function () {
     $file = store('last-copy');
 
     app(FileStoreService::class)->removeLocation($file->locations()->first());
-})->throws(MakhzanException::class, 'last copy');
+})->throws(StorelyException::class, 'last copy');
 
 it('sanitizes stored file names', function () {
     makeLocalSpace('Names', 10);

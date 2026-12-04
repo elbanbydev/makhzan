@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Console;
+namespace Storely\Console;
 
 use Illuminate\Console\Command;
-use Makhzan\Services\GcService;
+use Storely\Services\GcService;
 
 class GcCommand extends Command
 {
     /** @var string */
-    protected $signature = 'makhzan:gc {--check-remote : Ask every space whether each copy still exists} {--purge : Also delete file records left with no copies} {--dry-run : Report only, remove nothing}';
+    protected $signature = 'storely:gc {--check-remote : Ask every space whether each copy still exists} {--purge : Also delete file records left with no copies} {--dry-run : Report only, remove nothing}';
 
     /** @var string */
     protected $description = 'Remove database rows pointing at storage that no longer exists.';

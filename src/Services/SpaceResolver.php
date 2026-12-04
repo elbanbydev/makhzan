@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Services;
+namespace Storely\Services;
 
-use Makhzan\Enums\SpaceStatus;
-use Makhzan\Exceptions\NoUsableSpaceException;
-use Makhzan\Models\MakhzanRoutingRule;
-use Makhzan\Models\MakhzanSpace;
+use Storely\Enums\SpaceStatus;
+use Storely\Exceptions\NoUsableSpaceException;
+use Storely\Models\StorelyRoutingRule;
+use Storely\Models\StorelySpace;
 
 /**
  * Chooses the spaces a new file is written to. Active routing rules are evaluated
@@ -20,14 +20,14 @@ class SpaceResolver
     /**
      * Ordered write candidates for a file, each with the mirror that applies.
      *
-     * @return list<array{space: MakhzanSpace, mirror: MakhzanSpace|null}>
+     * @return list<array{space: StorelySpace, mirror: StorelySpace|null}>
      */
     public function candidates(int $size, string $category = 'general'): array
     {
         $picked = [];
         $out = [];
 
-        foreach (MakhzanRoutingRule::query()->where('is_active', true)->orderBy('priority')->orderBy('id')->get() as $rule) {
+        foreach (StorelyRoutingRule::query()->where('is_active', true)->orderBy('priority')->orderBy('id')->get() as $rule) {
             if (! $rule->matches($size, $category)) {
                 continue;
             }
@@ -53,7 +53,7 @@ class SpaceResolver
     }
 
     /** The first candidate space, or a NoUsableSpaceException naming the reason. */
-    public function resolve(int $size, string $category = 'general'): MakhzanSpace
+    public function resolve(int $size, string $category = 'general'): StorelySpace
     {
         $candidates = $this->candidates($size, $category);
         if ($candidates === []) {
@@ -63,21 +63,21 @@ class SpaceResolver
         return $candidates[0]['space'];
     }
 
-    /** @return list<MakhzanSpace> */
+    /** @return list<StorelySpace> */
     private function writableSpaces(int $size): array
     {
-        /** @var list<MakhzanSpace> */
-        return MakhzanSpace::query()
+        /** @var list<StorelySpace> */
+        return StorelySpace::query()
             ->where('status', SpaceStatus::Active->value)
             ->orderBy('priority')
             ->orderBy('id')
             ->get()
-            ->filter(fn (MakhzanSpace $space) => $this->writable($space, $size))
+            ->filter(fn (StorelySpace $space) => $this->writable($space, $size))
             ->values()
             ->all();
     }
 
-    public function writable(MakhzanSpace $space, int $size): bool
+    public function writable(StorelySpace $space, int $size): bool
     {
         if (! $space->status->acceptsWrites() || ! $space->hasPassingCheck()) {
             return false;
@@ -91,16 +91,16 @@ class SpaceResolver
     }
 
     /** True when the space's declared capacity can still hold the file. Unknown capacity always fits. */
-    public function fitsCapacity(MakhzanSpace $space, int $size): bool
+    public function fitsCapacity(StorelySpace $space, int $size): bool
     {
         if ($space->capacity_bytes === null) {
             return true;
         }
         $used = (int) $space->locations()
-            ->join('makhzan_files', 'makhzan_files.id', '=', 'makhzan_file_locations.makhzan_file_id')
-            ->whereNull('makhzan_file_locations.deleted_at')
-            ->whereNull('makhzan_files.deleted_at')
-            ->sum('makhzan_files.size');
+            ->join('storely_files', 'storely_files.id', '=', 'storely_file_locations.storely_file_id')
+            ->whereNull('storely_file_locations.deleted_at')
+            ->whereNull('storely_files.deleted_at')
+            ->sum('storely_files.size');
 
         return $used + $size <= $space->capacity_bytes;
     }

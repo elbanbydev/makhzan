@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use Makhzan\Enums\SpaceDriver;
-use Makhzan\Enums\SpaceStatus;
-use Makhzan\Models\MakhzanSpace;
-use Makhzan\Services\SpaceService;
+use Storely\Enums\SpaceDriver;
+use Storely\Enums\SpaceStatus;
+use Storely\Models\StorelySpace;
+use Storely\Services\SpaceService;
 
-function forcePassingCheck(MakhzanSpace $space): MakhzanSpace
+function forcePassingCheck(StorelySpace $space): StorelySpace
 {
     $space->last_check_ok = true;
     $space->last_checked_at = now();
@@ -17,7 +17,7 @@ function forcePassingCheck(MakhzanSpace $space): MakhzanSpace
     return $space->refresh();
 }
 
-function makeLocalSpace(string $name = 'Space', int $priority = 100, ?int $capacity = null): MakhzanSpace
+function makeLocalSpace(string $name = 'Space', int $priority = 100, ?int $capacity = null): StorelySpace
 {
     $spaces = app(SpaceService::class);
     $space = $spaces->create($name, SpaceDriver::Local, ['root' => preg_replace('/[^A-Za-z0-9_-]/', '', $name).bin2hex(random_bytes(3))], $priority, $capacity);

@@ -3,16 +3,16 @@
 declare(strict_types=1);
 
 use Illuminate\Contracts\Filesystem\Filesystem;
-use Makhzan\Contracts\StorageDriver;
-use Makhzan\Contracts\SupportsTemporaryUrls;
-use Makhzan\DriverFactory;
-use Makhzan\Drivers\FlysystemDriver;
-use Makhzan\Exceptions\MakhzanException;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Models\MakhzanSpace;
-use Makhzan\Services\FileStoreService;
-use Makhzan\Services\SpaceResolver;
-use Makhzan\Services\SpaceService;
+use Storely\Contracts\StorageDriver;
+use Storely\Contracts\SupportsTemporaryUrls;
+use Storely\DriverFactory;
+use Storely\Drivers\FlysystemDriver;
+use Storely\Exceptions\StorelyException;
+use Storely\Models\StorelyFile;
+use Storely\Models\StorelySpace;
+use Storely\Services\FileStoreService;
+use Storely\Services\SpaceResolver;
+use Storely\Services\SpaceService;
 
 it('delegates temporary urls to the disk', function () {
     $disk = Mockery::mock(Filesystem::class);
@@ -22,24 +22,24 @@ it('delegates temporary urls to the disk', function () {
     expect($driver->temporaryUrl('docs/a.pdf', now()->addMinutes(5)))->toBe('https://signed.example/docs/a.pdf?sig=1');
 });
 
-it('maps a disk without signing support to a makhzan exception', function () {
+it('maps a disk without signing support to a storely exception', function () {
     $disk = Mockery::mock(Filesystem::class);
     $disk->shouldReceive('temporaryUrl')->andThrow(new RuntimeException('This driver does not support creating temporary URLs.'));
     $driver = new FlysystemDriver($disk);
 
     $driver->temporaryUrl('docs/a.pdf', now()->addMinutes(5));
-})->throws(MakhzanException::class, 'temporary URLs');
+})->throws(StorelyException::class, 'temporary URLs');
 
 it('returns null when no space holding the file can sign', function () {
     makeLocalSpace('Plain');
-    $file = Makhzan\Facades\Makhzan::store(streamOf('unsigned'), 'a.txt');
+    $file = Storely\Facades\Storely::store(streamOf('unsigned'), 'a.txt');
 
-    expect(Makhzan\Facades\Makhzan::temporaryUrl($file))->toBeNull();
+    expect(Storely\Facades\Storely::temporaryUrl($file))->toBeNull();
 });
 
 it('signs from the first space whose driver supports it', function () {
     $space = makeLocalSpace('Signable');
-    $file = Makhzan\Facades\Makhzan::store(streamOf('signed bytes'), 'b.txt');
+    $file = Storely\Facades\Storely::store(streamOf('signed bytes'), 'b.txt');
     $locator = $file->locations()->first()->locator;
 
     $fake = new class implements StorageDriver, SupportsTemporaryUrls
@@ -81,7 +81,7 @@ it('signs from the first space whose driver supports it', function () {
     {
         public function __construct(private readonly StorageDriver $driver) {}
 
-        public function make(MakhzanSpace $space): StorageDriver
+        public function make(StorelySpace $space): StorageDriver
         {
             return $this->driver;
         }
@@ -93,11 +93,11 @@ it('signs from the first space whose driver supports it', function () {
     expect($url)->toBe('https://signed.test/'.$locator)
         ->and($fake->calledWith)->not->toBeNull()
         ->and($fake->calledWith[1]->greaterThan(now()->addMinutes(9)))->toBeTrue();
-    expect($space->id)->toBe($file->locations()->first()->makhzan_space_id);
+    expect($space->id)->toBe($file->locations()->first()->storely_space_id);
 });
 
 it('clamps the expiry minutes', function () {
-    $file = new MakhzanFile;
+    $file = new StorelyFile;
     $service = app(FileStoreService::class);
     // no locations: null either way, but it must not throw on extreme values
     expect($service->temporaryUrl($file, 0))->toBeNull()

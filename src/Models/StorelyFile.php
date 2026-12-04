@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Models;
+namespace Storely\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -20,11 +20,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $mime
  * @property Carbon|null $deleted_at
  */
-class MakhzanFile extends Model
+class StorelyFile extends Model
 {
     use SoftDeletes;
 
-    protected $table = 'makhzan_files';
+    protected $table = 'storely_files';
 
     protected $fillable = ['original_name', 'mime'];
 
@@ -34,9 +34,9 @@ class MakhzanFile extends Model
         return ['size' => 'integer'];
     }
 
-    /** @return HasMany<MakhzanFileLocation, $this> */
+    /** @return HasMany<StorelyFileLocation, $this> */
     public function locations(): HasMany
     {
-        return $this->hasMany(MakhzanFileLocation::class, 'makhzan_file_id');
+        return $this->hasMany(StorelyFileLocation::class, 'storely_file_id');
     }
 }

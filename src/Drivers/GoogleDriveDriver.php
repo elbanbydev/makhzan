@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Drivers;
+namespace Storely\Drivers;
 
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
-use Makhzan\Contracts\StorageDriver;
-use Makhzan\Exceptions\MakhzanException;
+use Storely\Contracts\StorageDriver;
+use Storely\Exceptions\StorelyException;
 use Throwable;
 
 /** Google Drive via an OAuth refresh token, files kept inside one dedicated folder. Locator = Drive file id. */
@@ -21,19 +21,19 @@ class GoogleDriveDriver implements StorageDriver
     {
         $contents = stream_get_contents($stream);
         if ($contents === false) {
-            throw new MakhzanException('Could not read the source stream.');
+            throw new StorelyException('Could not read the source stream.');
         }
         $meta = json_encode(['name' => basename($key), 'parents' => [$this->credentials['folder_id']]], JSON_THROW_ON_ERROR);
-        $res = $this->request(fn (PendingRequest $http) => $http->withHeaders(['Content-Type' => 'multipart/related; boundary=makhzanb'])
+        $res = $this->request(fn (PendingRequest $http) => $http->withHeaders(['Content-Type' => 'multipart/related; boundary=storelyb'])
             ->withBody(
-                "--makhzanb\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{$meta}\r\n--makhzanb\r\nContent-Type: ".($mime ?: 'application/octet-stream')."\r\n\r\n"
-                .$contents."\r\n--makhzanb--",
-                'multipart/related; boundary=makhzanb'
+                "--storelyb\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{$meta}\r\n--storelyb\r\nContent-Type: ".($mime ?: 'application/octet-stream')."\r\n\r\n"
+                .$contents."\r\n--storelyb--",
+                'multipart/related; boundary=storelyb'
             )->post('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id'));
 
         $id = $res->json('id');
         if (! is_string($id) || $id === '') {
-            throw new MakhzanException('Unexpected response from Google Drive.');
+            throw new StorelyException('Unexpected response from Google Drive.');
         }
 
         return $id;
@@ -44,7 +44,7 @@ class GoogleDriveDriver implements StorageDriver
         $res = $this->request(fn (PendingRequest $http) => $http->get('https://www.googleapis.com/drive/v3/files/'.rawurlencode($locator).'?alt=media'));
         $out = fopen('php://temp', 'r+');
         if ($out === false) {
-            throw new MakhzanException('Could not open a temporary stream.');
+            throw new StorelyException('Could not open a temporary stream.');
         }
         fwrite($out, $res->body());
         rewind($out);
@@ -63,7 +63,7 @@ class GoogleDriveDriver implements StorageDriver
             $this->request(fn (PendingRequest $http) => $http->get('https://www.googleapis.com/drive/v3/files/'.rawurlencode($locator).'?fields=id,trashed'));
 
             return true;
-        } catch (MakhzanException) {
+        } catch (StorelyException) {
             return false;
         }
     }
@@ -74,15 +74,15 @@ class GoogleDriveDriver implements StorageDriver
 
         $stream = fopen('php://temp', 'r+');
         if ($stream === false) {
-            throw new MakhzanException('Could not open a temporary stream.');
+            throw new StorelyException('Could not open a temporary stream.');
         }
-        fwrite($stream, 'makhzan-check');
+        fwrite($stream, 'storely-check');
         rewind($stream);
-        $id = $this->put('makhzan-check.txt', $stream, 'text/plain');
+        $id = $this->put('storely-check.txt', $stream, 'text/plain');
         try {
             $back = stream_get_contents($this->read($id));
-            if ($back !== 'makhzan-check') {
-                throw new MakhzanException('The read-back content does not match the uploaded content.');
+            if ($back !== 'storely-check') {
+                throw new StorelyException('The read-back content does not match the uploaded content.');
             }
         } finally {
             $this->delete($id);
@@ -101,11 +101,11 @@ class GoogleDriveDriver implements StorageDriver
                 'grant_type' => 'refresh_token',
             ]);
         } catch (Throwable $e) {
-            throw new MakhzanException('Could not reach Google.', 0, $e);
+            throw new StorelyException('Could not reach Google.', 0, $e);
         }
         $token = $res->json('access_token');
         if (! $res->successful() || ! is_string($token)) {
-            throw new MakhzanException('Google rejected the credentials (check the Client ID and Refresh Token).');
+            throw new StorelyException('Google rejected the credentials (check the Client ID and Refresh Token).');
         }
 
         return $token;
@@ -118,10 +118,10 @@ class GoogleDriveDriver implements StorageDriver
         try {
             $res = $call($http);
         } catch (Throwable $e) {
-            throw new MakhzanException('Could not reach Google Drive.', 0, $e);
+            throw new StorelyException('Could not reach Google Drive.', 0, $e);
         }
         if (! $res->successful()) {
-            throw new MakhzanException('Google Drive rejected the request (status '.$res->status().').');
+            throw new StorelyException('Google Drive rejected the request (status '.$res->status().').');
         }
 
         return $res;

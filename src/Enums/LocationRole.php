@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Enums;
+namespace Storely\Enums;
 
 enum LocationRole: string
 {

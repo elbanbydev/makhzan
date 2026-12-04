@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Makhzan;
+namespace Storely;
 
-use Makhzan\Enums\SpaceDriver;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Models\MakhzanMove;
-use Makhzan\Models\MakhzanSpace;
-use Makhzan\Services\DrainService;
-use Makhzan\Services\FileStoreService;
-use Makhzan\Services\GcService;
-use Makhzan\Services\HealthService;
-use Makhzan\Services\RuleService;
-use Makhzan\Services\SpaceService;
+use Storely\Enums\SpaceDriver;
+use Storely\Models\StorelyFile;
+use Storely\Models\StorelyMove;
+use Storely\Models\StorelySpace;
+use Storely\Services\DrainService;
+use Storely\Services\FileStoreService;
+use Storely\Services\GcService;
+use Storely\Services\HealthService;
+use Storely\Services\RuleService;
+use Storely\Services\SpaceService;
 
 /**
- * Makhzan entry point. Wraps the services behind one manager for the facade and DI.
+ * Storely entry point. Wraps the services behind one manager for the facade and DI.
  */
-class Makhzan
+class Storely
 {
     public function __construct(
         private readonly SpaceService $spaces,
@@ -59,7 +59,7 @@ class Makhzan
      *
      * @param  resource  $stream
      */
-    public function store($stream, string $name, ?string $mime = null, string $category = 'general'): MakhzanFile
+    public function store($stream, string $name, ?string $mime = null, string $category = 'general'): StorelyFile
     {
         return $this->files->store($stream, $name, $mime, $category);
     }
@@ -70,25 +70,25 @@ class Makhzan
     }
 
     /** A short-lived URL to one live copy, or null when no space can sign one. */
-    public function temporaryUrl(MakhzanFile $file, int $minutes = 5): ?string
+    public function temporaryUrl(StorelyFile $file, int $minutes = 5): ?string
     {
         return $this->files->temporaryUrl($file, $minutes);
     }
 
     /** Undoes a soft delete; throws when no copy is left to restore. */
-    public function restore(MakhzanFile $file): MakhzanFile
+    public function restore(StorelyFile $file): StorelyFile
     {
         return $this->files->restore($file);
     }
 
-    /** Soft-deletes the file; remote copies stay until forceDelete() or makhzan:prune. */
-    public function delete(MakhzanFile $file): void
+    /** Soft-deletes the file; remote copies stay until forceDelete() or storely:prune. */
+    public function delete(StorelyFile $file): void
     {
         $this->files->delete($file);
     }
 
     /** Permanently removes the file and every remote copy. */
-    public function forceDelete(MakhzanFile $file): void
+    public function forceDelete(StorelyFile $file): void
     {
         $this->files->forceDelete($file);
     }
@@ -96,15 +96,15 @@ class Makhzan
     /**
      * Opens the file for reading, failing over across its copies.
      *
-     * @return array{stream: resource, space: MakhzanSpace}
+     * @return array{stream: resource, space: StorelySpace}
      */
-    public function read(MakhzanFile $file): array
+    public function read(StorelyFile $file): array
     {
         return $this->files->read($file);
     }
 
     /** @param  array<string, string|null>  $credentials */
-    public function addSpace(string $name, SpaceDriver $driver, array $credentials, int $priority = 100, ?int $capacityBytes = null): MakhzanSpace
+    public function addSpace(string $name, SpaceDriver $driver, array $credentials, int $priority = 100, ?int $capacityBytes = null): StorelySpace
     {
         return $this->spaces->create($name, $driver, $credentials, $priority, $capacityBytes);
     }
@@ -119,7 +119,7 @@ class Makhzan
         return $this->spaces->usageAll();
     }
 
-    public function drain(MakhzanSpace $from, MakhzanSpace $to, ?int $startedBy = null): MakhzanMove
+    public function drain(StorelySpace $from, StorelySpace $to, ?int $startedBy = null): StorelyMove
     {
         return $this->drain->start($from, $to, $startedBy);
     }

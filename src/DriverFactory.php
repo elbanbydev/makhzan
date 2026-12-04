@@ -2,29 +2,29 @@
 
 declare(strict_types=1);
 
-namespace Makhzan;
+namespace Storely;
 
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
-use Makhzan\Contracts\StorageDriver;
-use Makhzan\Drivers\FlysystemDriver;
-use Makhzan\Drivers\GoogleDriveDriver;
-use Makhzan\Drivers\TelegramDriver;
-use Makhzan\Enums\SpaceDriver;
-use Makhzan\Exceptions\MakhzanException;
-use Makhzan\Models\MakhzanSpace;
+use Storely\Contracts\StorageDriver;
+use Storely\Drivers\FlysystemDriver;
+use Storely\Drivers\GoogleDriveDriver;
+use Storely\Drivers\TelegramDriver;
+use Storely\Enums\SpaceDriver;
+use Storely\Exceptions\StorelyException;
+use Storely\Models\StorelySpace;
 
 class DriverFactory
 {
-    public function make(MakhzanSpace $space): StorageDriver
+    public function make(StorelySpace $space): StorageDriver
     {
         $c = $space->credentials;
 
         return match ($space->driver) {
             SpaceDriver::Local => new FlysystemDriver(Storage::build([
                 'driver' => 'local',
-                'root' => storage_path(trim((string) config('makhzan.local_root', 'app/makhzan'), '/').'/'.$c['root']),
+                'root' => storage_path(trim((string) config('storely.local_root', 'app/storely'), '/').'/'.$c['root']),
                 'throw' => true,
             ])),
             SpaceDriver::R2 => new FlysystemDriver($this->s3(
@@ -44,7 +44,7 @@ class DriverFactory
     private function s3(string $endpoint, string $region, array $c): Filesystem
     {
         if (! class_exists(AwsS3V3Adapter::class)) {
-            throw new MakhzanException(
+            throw new StorelyException(
                 'S3-compatible spaces need the Flysystem AWS adapter: composer require league/flysystem-aws-s3-v3'
             );
         }

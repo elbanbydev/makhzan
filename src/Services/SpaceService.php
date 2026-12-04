@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Services;
+namespace Storely\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Makhzan\DriverFactory;
-use Makhzan\Enums\SpaceDriver;
-use Makhzan\Enums\SpaceStatus;
-use Makhzan\Events\SpaceChecked;
-use Makhzan\Exceptions\MakhzanException;
-use Makhzan\Models\MakhzanSpace;
+use Storely\DriverFactory;
+use Storely\Enums\SpaceDriver;
+use Storely\Enums\SpaceStatus;
+use Storely\Events\SpaceChecked;
+use Storely\Exceptions\StorelyException;
+use Storely\Models\StorelySpace;
 
 /**
  * Space registry. Credentials are encrypted at rest and never returned. A space serves
@@ -22,9 +22,9 @@ class SpaceService
     public function __construct(private readonly DriverFactory $drivers) {}
 
     /** @param  array<string, string|null>  $credentials */
-    public function create(string $name, SpaceDriver $driver, array $credentials, int $priority = 100, ?int $capacityBytes = null): MakhzanSpace
+    public function create(string $name, SpaceDriver $driver, array $credentials, int $priority = 100, ?int $capacityBytes = null): StorelySpace
     {
-        $space = new MakhzanSpace(['name' => $this->cleanName($name)]);
+        $space = new StorelySpace(['name' => $this->cleanName($name)]);
         $space->driver = $driver;
         $space->status = SpaceStatus::Disabled;
         $space->priority = $this->cleanPriority($priority);
@@ -42,13 +42,13 @@ class SpaceService
      *
      * @param  array<string, string|null>  $credentials
      */
-    public function update(MakhzanSpace $space, string $name, array $credentials): MakhzanSpace
+    public function update(StorelySpace $space, string $name, array $credentials): StorelySpace
     {
         $space->name = $this->cleanName($name);
         $merged = $this->cleanCredentials($space->driver, $credentials, $space->credentials);
 
-        return DB::transaction(function () use ($space, $merged): MakhzanSpace {
-            $fresh = MakhzanSpace::lockForUpdate()->findOrFail($space->id);
+        return DB::transaction(function () use ($space, $merged): StorelySpace {
+            $fresh = StorelySpace::lockForUpdate()->findOrFail($space->id);
             $changed = $merged !== $fresh->credentials;
             $fresh->name = $space->name;
             $fresh->credentials = $merged;
@@ -65,12 +65,12 @@ class SpaceService
     }
 
     /** Runs the live check and records the result against the exact credentials checked. */
-    public function check(MakhzanSpace $space): MakhzanSpace
+    public function check(StorelySpace $space): StorelySpace
     {
         try {
             $message = $this->drivers->make($space)->test();
             $ok = true;
-        } catch (MakhzanException $e) {
+        } catch (StorelyException $e) {
             $message = $e->getMessage();
             $ok = false;
         }
@@ -89,7 +89,7 @@ class SpaceService
         return $space;
     }
 
-    public function setStatus(MakhzanSpace $space, SpaceStatus $status): MakhzanSpace
+    public function setStatus(StorelySpace $space, SpaceStatus $status): StorelySpace
     {
         if ($status->needsPassingCheck() && ! $space->hasPassingCheck()) {
             throw ValidationException::withMessages(['status' => 'The live check must pass on the current credentials before the space can serve files.']);
@@ -101,7 +101,7 @@ class SpaceService
         return $space;
     }
 
-    public function setPriority(MakhzanSpace $space, int $priority): MakhzanSpace
+    public function setPriority(StorelySpace $space, int $priority): StorelySpace
     {
         $space->priority = $this->cleanPriority($priority);
         $space->save();
@@ -110,7 +110,7 @@ class SpaceService
     }
 
     /** Capacity drives the usage meter and the capacity-warning event. Null means unknown. */
-    public function setCapacity(MakhzanSpace $space, ?int $bytes): MakhzanSpace
+    public function setCapacity(StorelySpace $space, ?int $bytes): StorelySpace
     {
         $space->capacity_bytes = $this->cleanCapacity($bytes);
         $space->save();
@@ -118,7 +118,7 @@ class SpaceService
         return $space;
     }
 
-    public function setMirror(MakhzanSpace $space, ?MakhzanSpace $mirror): MakhzanSpace
+    public function setMirror(StorelySpace $space, ?StorelySpace $mirror): StorelySpace
     {
         $this->validateMirror($space, $mirror?->id);
         $space->mirror_space_id = $mirror?->id;
@@ -128,14 +128,14 @@ class SpaceService
     }
 
     /** @return array{files: int, bytes: int, percent: int|null, warning: bool} */
-    public function usage(MakhzanSpace $space): array
+    public function usage(StorelySpace $space): array
     {
-        $row = DB::table('makhzan_file_locations')
-            ->join('makhzan_files', 'makhzan_files.id', '=', 'makhzan_file_locations.makhzan_file_id')
-            ->where('makhzan_file_locations.makhzan_space_id', $space->id)
-            ->whereNull('makhzan_file_locations.deleted_at')
-            ->whereNull('makhzan_files.deleted_at')
-            ->selectRaw('count(*) as n, coalesce(sum(makhzan_files.size), 0) as b')
+        $row = DB::table('storely_file_locations')
+            ->join('storely_files', 'storely_files.id', '=', 'storely_file_locations.storely_file_id')
+            ->where('storely_file_locations.storely_space_id', $space->id)
+            ->whereNull('storely_file_locations.deleted_at')
+            ->whereNull('storely_files.deleted_at')
+            ->selectRaw('count(*) as n, coalesce(sum(storely_files.size), 0) as b')
             ->first();
         $bytes = (int) ($row->b ?? 0);
         $percent = $space->capacity_bytes ? (int) floor($bytes / $space->capacity_bytes * 100) : null;
@@ -156,14 +156,14 @@ class SpaceService
     public function usageAll(): array
     {
         $out = [];
-        foreach (MakhzanSpace::query()->orderBy('priority')->orderBy('id')->get() as $space) {
+        foreach (StorelySpace::query()->orderBy('priority')->orderBy('id')->get() as $space) {
             $out[$space->id] = $this->usage($space);
         }
 
         return $out;
     }
 
-    public function delete(MakhzanSpace $space): void
+    public function delete(StorelySpace $space): void
     {
         if ($space->status !== SpaceStatus::Disabled) {
             throw ValidationException::withMessages(['status' => 'Disable the space before deleting it.']);
@@ -177,16 +177,16 @@ class SpaceService
 
     public function warningPercent(): int
     {
-        return max(1, min(100, (int) config('makhzan.capacity_warning_percent', 80)));
+        return max(1, min(100, (int) config('storely.capacity_warning_percent', 80)));
     }
 
-    private function validateMirror(?MakhzanSpace $space, ?int $mirrorId): void
+    private function validateMirror(?StorelySpace $space, ?int $mirrorId): void
     {
         if ($mirrorId !== null) {
             if ($space !== null && $mirrorId === $space->id) {
                 throw ValidationException::withMessages(['mirror' => 'A space cannot mirror itself.']);
             }
-            if (MakhzanSpace::find($mirrorId) === null) {
+            if (StorelySpace::find($mirrorId) === null) {
                 throw ValidationException::withMessages(['mirror' => 'The mirror space does not exist.']);
             }
         }
