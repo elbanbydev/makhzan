@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Makhzan\DriverFactory;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Models\MakhzanFileLocation;
-use Makhzan\Services\FileStoreService;
-use Makhzan\Services\SpaceService;
+use Storely\DriverFactory;
+use Storely\Models\StorelyFile;
+use Storely\Models\StorelyFileLocation;
+use Storely\Services\FileStoreService;
+use Storely\Services\SpaceService;
 
 it('soft-deletes a file and drops it from usage', function () {
     $space = makeLocalSpace('Del', 10, 1000);
@@ -17,8 +17,8 @@ it('soft-deletes a file and drops it from usage', function () {
 
     $files->delete($file);
 
-    expect(MakhzanFile::find($file->id))->toBeNull()
-        ->and(MakhzanFile::withTrashed()->find($file->id))->not->toBeNull()
+    expect(StorelyFile::find($file->id))->toBeNull()
+        ->and(StorelyFile::withTrashed()->find($file->id))->not->toBeNull()
         ->and(app(SpaceService::class)->usage($space->refresh())['bytes'])->toBe(0);
 });
 
@@ -33,8 +33,8 @@ it('force-deletes the remote copies and the rows', function () {
     $files->forceDelete($file);
 
     expect($driver->exists($locator))->toBeFalse()
-        ->and(MakhzanFile::withTrashed()->find($file->id))->toBeNull()
-        ->and(MakhzanFileLocation::withTrashed()->where('makhzan_file_id', $file->id)->count())->toBe(0);
+        ->and(StorelyFile::withTrashed()->find($file->id))->toBeNull()
+        ->and(StorelyFileLocation::withTrashed()->where('storely_file_id', $file->id)->count())->toBe(0);
 });
 
 it('prunes old trashed files and respects dry-run and the age cutoff', function () {
@@ -44,12 +44,12 @@ it('prunes old trashed files and respects dry-run and the age cutoff', function 
     $new = $files->store(streamOf('new'), 'new.txt');
     $files->delete($old);
     $files->delete($new);
-    MakhzanFile::withTrashed()->whereKey($old->id)->update(['deleted_at' => now()->subDays(40)]);
+    StorelyFile::withTrashed()->whereKey($old->id)->update(['deleted_at' => now()->subDays(40)]);
 
-    $this->artisan('makhzan:prune', ['--days' => 30, '--dry-run' => true])->assertSuccessful();
-    expect(MakhzanFile::withTrashed()->whereKey($old->id)->exists())->toBeTrue();
+    $this->artisan('storely:prune', ['--days' => 30, '--dry-run' => true])->assertSuccessful();
+    expect(StorelyFile::withTrashed()->whereKey($old->id)->exists())->toBeTrue();
 
-    $this->artisan('makhzan:prune', ['--days' => 30])->assertSuccessful();
-    expect(MakhzanFile::withTrashed()->whereKey($old->id)->exists())->toBeFalse()
-        ->and(MakhzanFile::withTrashed()->whereKey($new->id)->exists())->toBeTrue();
+    $this->artisan('storely:prune', ['--days' => 30])->assertSuccessful();
+    expect(StorelyFile::withTrashed()->whereKey($old->id)->exists())->toBeFalse()
+        ->and(StorelyFile::withTrashed()->whereKey($new->id)->exists())->toBeTrue();
 });

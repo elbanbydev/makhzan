@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Services;
+namespace Storely\Services;
 
-use Makhzan\DriverFactory;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Models\MakhzanFileLocation;
-use Makhzan\Models\MakhzanSpace;
+use Storely\DriverFactory;
+use Storely\Models\StorelyFile;
+use Storely\Models\StorelyFileLocation;
+use Storely\Models\StorelySpace;
 use Throwable;
 
 /**
@@ -28,9 +28,9 @@ class GcService
         $deadSpace = 0;
         $remoteMissing = 0;
 
-        $deletedSpaceIds = MakhzanSpace::onlyTrashed()->pluck('id');
-        foreach (MakhzanFileLocation::query()->whereIn('makhzan_space_id', $deletedSpaceIds)->cursor() as $location) {
-            /** @var MakhzanFileLocation $location */
+        $deletedSpaceIds = StorelySpace::onlyTrashed()->pluck('id');
+        foreach (StorelyFileLocation::query()->whereIn('storely_space_id', $deletedSpaceIds)->cursor() as $location) {
+            /** @var StorelyFileLocation $location */
             $deadSpace++;
             if (! $dryRun) {
                 $location->forceDelete();
@@ -38,9 +38,9 @@ class GcService
         }
 
         if ($checkRemote) {
-            foreach (MakhzanFileLocation::query()->with('space')->orderBy('id')->cursor() as $location) {
-                /** @var MakhzanFileLocation $location */
-                /** @var MakhzanSpace|null $space */
+            foreach (StorelyFileLocation::query()->with('space')->orderBy('id')->cursor() as $location) {
+                /** @var StorelyFileLocation $location */
+                /** @var StorelySpace|null $space */
                 $space = $location->space;
                 if ($space === null) {
                     continue;
@@ -61,9 +61,9 @@ class GcService
 
         $emptyFiles = 0;
         $purged = 0;
-        $fileQuery = MakhzanFile::query()->whereDoesntHave('locations')->orderBy('id');
+        $fileQuery = StorelyFile::query()->whereDoesntHave('locations')->orderBy('id');
         foreach ($fileQuery->cursor() as $file) {
-            /** @var MakhzanFile $file */
+            /** @var StorelyFile $file */
             $emptyFiles++;
             if ($purge) {
                 $purged++;

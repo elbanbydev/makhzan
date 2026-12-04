@@ -2,43 +2,43 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Console;
+namespace Storely\Console;
 
 use Illuminate\Console\Command;
-use Makhzan\DriverFactory;
-use Makhzan\Exceptions\MakhzanException;
-use Makhzan\Models\MakhzanFileLocation;
-use Makhzan\Models\MakhzanSpace;
+use Storely\DriverFactory;
+use Storely\Exceptions\StorelyException;
+use Storely\Models\StorelyFileLocation;
+use Storely\Models\StorelySpace;
 
 class VerifyCommand extends Command
 {
     /** @var string */
-    protected $signature = 'makhzan:verify {--space= : Verify copies on one space by id or name}';
+    protected $signature = 'storely:verify {--space= : Verify copies on one space by id or name}';
 
     /** @var string */
     protected $description = 'Check that every recorded file copy still exists on its space.';
 
     public function handle(DriverFactory $drivers): int
     {
-        $query = MakhzanFileLocation::query()->with(['space'])->orderBy('id');
+        $query = StorelyFileLocation::query()->with(['space'])->orderBy('id');
         $selector = $this->option('space');
         if (is_string($selector) && $selector !== '') {
             $space = is_numeric($selector)
-                ? MakhzanSpace::find((int) $selector)
-                : MakhzanSpace::where('name', $selector)->first();
+                ? StorelySpace::find((int) $selector)
+                : StorelySpace::where('name', $selector)->first();
             if ($space === null) {
                 $this->error('Space not found: '.$selector);
 
                 return self::FAILURE;
             }
-            $query->where('makhzan_space_id', $space->id);
+            $query->where('storely_space_id', $space->id);
         }
 
         $checked = 0;
         $missing = 0;
         $unreachable = 0;
         foreach ($query->cursor() as $location) {
-            /** @var MakhzanFileLocation $location */
+            /** @var StorelyFileLocation $location */
             $space = $location->space;
             if ($space === null) {
                 continue;
@@ -49,9 +49,9 @@ class VerifyCommand extends Command
                     $location->forceFill(['verified_at' => now()])->save();
                 } else {
                     $missing++;
-                    $this->warn("missing: file {$location->makhzan_file_id} on space {$space->name} ({$space->id})");
+                    $this->warn("missing: file {$location->storely_file_id} on space {$space->name} ({$space->id})");
                 }
-            } catch (MakhzanException $e) {
+            } catch (StorelyException $e) {
                 $unreachable++;
                 $this->warn("unreachable: space {$space->name} ({$space->id}): {$e->getMessage()}");
             }

@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Events;
+namespace Storely\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Models\MakhzanFileLocation;
+use Storely\Models\StorelyFile;
+use Storely\Models\StorelyFileLocation;
 
 class FileStored
 {
     use Dispatchable;
 
     public function __construct(
-        public readonly MakhzanFile $file,
-        public readonly MakhzanFileLocation $location,
+        public readonly StorelyFile $file,
+        public readonly StorelyFileLocation $location,
         public readonly bool $deduplicated,
     ) {}
 }

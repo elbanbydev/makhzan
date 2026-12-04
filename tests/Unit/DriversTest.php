@@ -4,23 +4,23 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Makhzan\DriverFactory;
-use Makhzan\Drivers\FlysystemDriver;
-use Makhzan\Drivers\GoogleDriveDriver;
-use Makhzan\Drivers\TelegramDriver;
-use Makhzan\Enums\SpaceDriver;
-use Makhzan\Exceptions\MakhzanException;
-use Makhzan\Services\SpaceService;
+use Storely\DriverFactory;
+use Storely\Drivers\FlysystemDriver;
+use Storely\Drivers\GoogleDriveDriver;
+use Storely\Drivers\TelegramDriver;
+use Storely\Enums\SpaceDriver;
+use Storely\Exceptions\StorelyException;
+use Storely\Services\SpaceService;
 
 // ---------- FlysystemDriver ----------
 
 it('round-trips a stream through flysystem', function () {
     $driver = new FlysystemDriver(Storage::build(['driver' => 'local', 'root' => storage_path('framework/testing/fly-'.bin2hex(random_bytes(4))), 'throw' => true]));
 
-    $locator = $driver->put('a/b/test.txt', streamOf('hello makhzan'), 'text/plain');
+    $locator = $driver->put('a/b/test.txt', streamOf('hello storely'), 'text/plain');
     expect($locator)->toBe('a/b/test.txt')
         ->and($driver->exists($locator))->toBeTrue()
-        ->and(stream_get_contents($driver->read($locator)))->toBe('hello makhzan');
+        ->and(stream_get_contents($driver->read($locator)))->toBe('hello storely');
 
     $driver->delete($locator);
     expect($driver->exists($locator))->toBeFalse();
@@ -36,7 +36,7 @@ it('throws when reading a missing object', function () {
     $driver = new FlysystemDriver(Storage::build(['driver' => 'local', 'root' => storage_path('framework/testing/fly-'.bin2hex(random_bytes(4))), 'throw' => true]));
 
     $driver->read('nope/missing.txt');
-})->throws(MakhzanException::class);
+})->throws(StorelyException::class);
 
 // ---------- TelegramDriver ----------
 
@@ -89,24 +89,24 @@ it('maps telegram errors to exceptions without leaking the token', function () {
 
     try {
         telegramDriver()->put('x.txt', streamOf('x'));
-        $this->fail('expected MakhzanException');
-    } catch (MakhzanException $e) {
+        $this->fail('expected StorelyException');
+    } catch (StorelyException $e) {
         expect($e->getMessage())->toContain('chat not found')->not->toContain('123:ABC');
     }
 });
 
 it('rejects malformed telegram locators', function () {
     telegramDriver()->read('not-a-locator');
-})->throws(MakhzanException::class);
+})->throws(StorelyException::class);
 
 it('runs the telegram live test', function () {
     Http::fake([
-        'api.telegram.org/bot123:ABC/getMe' => Http::response(['ok' => true, 'result' => ['username' => 'makhzanbot']]),
+        'api.telegram.org/bot123:ABC/getMe' => Http::response(['ok' => true, 'result' => ['username' => 'storelybot']]),
         'api.telegram.org/bot123:ABC/sendDocument' => Http::response(['ok' => true, 'result' => ['message_id' => 5, 'document' => ['file_id' => 'F']]]),
         'api.telegram.org/bot123:ABC/deleteMessage' => Http::response(['ok' => true, 'result' => true]),
     ]);
 
-    expect(telegramDriver()->test())->toContain('@makhzanbot');
+    expect(telegramDriver()->test())->toContain('@storelybot');
 });
 
 it('checks telegram existence', function () {
@@ -158,7 +158,7 @@ it('maps google credential rejection to an exception', function () {
     ]);
 
     gdriveDriver()->exists('X');
-    // exists() catches MakhzanException and returns false
+    // exists() catches StorelyException and returns false
 })->throwsNoExceptions();
 
 it('returns false from exists() when drive errors', function () {
@@ -173,9 +173,9 @@ it('returns false from exists() when drive errors', function () {
 it('runs the google drive live test', function () {
     Http::fake([
         'oauth2.googleapis.com/token' => Http::response(['access_token' => 'ya29.token']),
-        'www.googleapis.com/drive/v3/files/FOLDER1?fields=id,name' => Http::response(['id' => 'FOLDER1', 'name' => 'makhzan']),
+        'www.googleapis.com/drive/v3/files/FOLDER1?fields=id,name' => Http::response(['id' => 'FOLDER1', 'name' => 'storely']),
         'www.googleapis.com/upload/drive/v3/files*' => Http::response(['id' => 'TMPID']),
-        'www.googleapis.com/drive/v3/files/TMPID?alt=media' => Http::response('makhzan-check'),
+        'www.googleapis.com/drive/v3/files/TMPID?alt=media' => Http::response('storely-check'),
         'www.googleapis.com/drive/v3/files/TMPID' => Http::response(null, 204),
     ]);
 

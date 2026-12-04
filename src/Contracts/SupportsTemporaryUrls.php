@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Contracts;
+namespace Storely\Contracts;
 
 use DateTimeInterface;
 
@@ -10,7 +10,7 @@ use DateTimeInterface;
 interface SupportsTemporaryUrls
 {
     /**
-     * A URL valid until $expiresAt. Throws MakhzanException when the space
+     * A URL valid until $expiresAt. Throws StorelyException when the space
      * cannot produce one (unsupported disk, unreachable provider).
      */
     public function temporaryUrl(string $locator, DateTimeInterface $expiresAt): string;

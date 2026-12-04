@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Makhzan\Enums\SpaceDriver;
-use Makhzan\Enums\SpaceStatus;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Models\MakhzanSpace;
-use Makhzan\Services\SpaceService;
+use Storely\Enums\SpaceDriver;
+use Storely\Enums\SpaceStatus;
+use Storely\Models\StorelyFile;
+use Storely\Models\StorelySpace;
+use Storely\Services\SpaceService;
 
 it('creates a disabled space with clamped priority and capacity', function () {
     $spaces = app(SpaceService::class);
@@ -51,7 +51,7 @@ it('encrypts credentials at rest and never serializes them', function () {
     $spaces = app(SpaceService::class);
     $space = $spaces->create('Secrets', SpaceDriver::Local, ['root' => 'secrets-dir']);
 
-    $raw = DB::table('makhzan_spaces')->where('id', $space->id)->value('credentials');
+    $raw = DB::table('storely_spaces')->where('id', $space->id)->value('credentials');
     expect($raw)->not->toContain('secrets-dir')
         ->and($space->toArray())->not->toHaveKey('credentials')
         ->and($space->toArray())->not->toHaveKey('checked_config_hash')
@@ -113,8 +113,8 @@ it('soft-deletes a disabled empty space', function () {
     $space = $spaces->create('Disposable', SpaceDriver::Local, ['root' => 'disposable']);
     $spaces->delete($space);
 
-    expect(MakhzanSpace::find($space->id))->toBeNull()
-        ->and(MakhzanSpace::withTrashed()->find($space->id))->not->toBeNull();
+    expect(StorelySpace::find($space->id))->toBeNull()
+        ->and(StorelySpace::withTrashed()->find($space->id))->not->toBeNull();
 });
 
 it('rejects oversized credential values', function () {
@@ -123,7 +123,7 @@ it('rejects oversized credential values', function () {
 })->throws(ValidationException::class);
 
 it('stores the original name safely', function () {
-    $file = new MakhzanFile;
+    $file = new StorelyFile;
     $file->sha256 = str_repeat('0', 64);
     $file->size = 1;
     $file->original_name = 'evil.php';

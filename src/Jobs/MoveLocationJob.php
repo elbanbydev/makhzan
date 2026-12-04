@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Jobs;
+namespace Storely\Jobs;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\DB;
-use Makhzan\Enums\MoveStatus;
-use Makhzan\Enums\SpaceStatus;
-use Makhzan\Events\MoveCompleted;
-use Makhzan\Models\MakhzanFileLocation;
-use Makhzan\Models\MakhzanMove;
-use Makhzan\Models\MakhzanSpace;
-use Makhzan\Services\FileStoreService;
+use Storely\Enums\MoveStatus;
+use Storely\Enums\SpaceStatus;
+use Storely\Events\MoveCompleted;
+use Storely\Models\StorelyFileLocation;
+use Storely\Models\StorelyMove;
+use Storely\Models\StorelySpace;
+use Storely\Services\FileStoreService;
 use Throwable;
 
 class MoveLocationJob implements ShouldQueue
@@ -28,7 +28,7 @@ class MoveLocationJob implements ShouldQueue
         public readonly int $moveId,
         public readonly int $locationId,
     ) {
-        $queue = config('makhzan.queue');
+        $queue = config('storely.queue');
         if (is_string($queue) && $queue !== '') {
             $this->onQueue($queue);
         }
@@ -36,15 +36,15 @@ class MoveLocationJob implements ShouldQueue
 
     public function handle(FileStoreService $files): void
     {
-        $move = MakhzanMove::find($this->moveId);
-        $location = MakhzanFileLocation::find($this->locationId);
+        $move = StorelyMove::find($this->moveId);
+        $location = StorelyFileLocation::find($this->locationId);
         if ($move === null || $location === null) {
             $this->tally($move, false);
 
             return;
         }
-        /** @var MakhzanSpace|null $target */
-        $target = MakhzanSpace::find($move->to_space_id);
+        /** @var StorelySpace|null $target */
+        $target = StorelySpace::find($move->to_space_id);
         if ($target === null) {
             $this->tally($move, false);
 
@@ -60,15 +60,15 @@ class MoveLocationJob implements ShouldQueue
         }
     }
 
-    private function tally(?MakhzanMove $move, bool $ok): void
+    private function tally(?StorelyMove $move, bool $ok): void
     {
         if ($move === null) {
             return;
         }
 
         DB::transaction(function () use ($move, $ok): void {
-            /** @var MakhzanMove $fresh */
-            $fresh = MakhzanMove::lockForUpdate()->findOrFail($move->id);
+            /** @var StorelyMove $fresh */
+            $fresh = StorelyMove::lockForUpdate()->findOrFail($move->id);
             if ($fresh->status !== MoveStatus::Running) {
                 return;
             }
@@ -81,7 +81,7 @@ class MoveLocationJob implements ShouldQueue
                 $fresh->status = $fresh->failed === 0 ? MoveStatus::Completed : MoveStatus::Failed;
                 if ($fresh->failed === 0) {
                     // The drained space hosts nothing anymore: park it.
-                    MakhzanSpace::whereKey($fresh->from_space_id)
+                    StorelySpace::whereKey($fresh->from_space_id)
                         ->where('status', SpaceStatus::Draining->value)
                         ->update(['status' => SpaceStatus::Disabled->value]);
                 }

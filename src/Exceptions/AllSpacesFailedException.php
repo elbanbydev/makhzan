@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Exceptions;
+namespace Storely\Exceptions;
 
 /**
  * Every candidate space rejected the write. Carries the per-space failures.
  */
-class AllSpacesFailedException extends MakhzanException
+class AllSpacesFailedException extends StorelyException
 {
     /** @param  array<int, string>  $failures  space id => failure message */
     public function __construct(public readonly array $failures)

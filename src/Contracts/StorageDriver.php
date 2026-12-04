@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Contracts;
+namespace Storely\Contracts;
 
 interface StorageDriver
 {
@@ -24,6 +24,6 @@ interface StorageDriver
 
     public function exists(string $locator): bool;
 
-    /** Live round trip (write, read back, delete). Returns a short human message or throws MakhzanException. */
+    /** Live round trip (write, read back, delete). Returns a short human message or throws StorelyException. */
     public function test(): string;
 }

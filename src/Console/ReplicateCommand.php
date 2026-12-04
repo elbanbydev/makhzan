@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Console;
+namespace Storely\Console;
 
 use Illuminate\Console\Command;
-use Makhzan\Models\MakhzanFile;
-use Makhzan\Models\MakhzanFileLocation;
-use Makhzan\Models\MakhzanSpace;
-use Makhzan\Services\FileStoreService;
+use Storely\Models\StorelyFile;
+use Storely\Models\StorelyFileLocation;
+use Storely\Models\StorelySpace;
+use Storely\Services\FileStoreService;
 use Throwable;
 
 class ReplicateCommand extends Command
 {
     /** @var string */
-    protected $signature = 'makhzan:replicate {from : Source space id} {to : Target space id}';
+    protected $signature = 'storely:replicate {from : Source space id} {to : Target space id}';
 
     /** @var string */
     protected $description = 'Copy every file on one space to another space (verified, source untouched).';
 
     public function handle(FileStoreService $files): int
     {
-        $from = MakhzanSpace::find((int) $this->argument('from'));
-        $to = MakhzanSpace::find((int) $this->argument('to'));
+        $from = StorelySpace::find((int) $this->argument('from'));
+        $to = StorelySpace::find((int) $this->argument('to'));
         if ($from === null || $to === null) {
             $this->error('Both spaces must exist.');
 
@@ -34,16 +34,16 @@ class ReplicateCommand extends Command
             return self::FAILURE;
         }
 
-        $fileIds = MakhzanFileLocation::query()->where('makhzan_space_id', $from->id)->distinct()->pluck('makhzan_file_id');
+        $fileIds = StorelyFileLocation::query()->where('storely_space_id', $from->id)->distinct()->pluck('storely_file_id');
         $copied = $skipped = $failed = 0;
         $this->withProgressBar($fileIds, function (int $fileId) use ($files, $to, &$copied, &$skipped, &$failed): void {
-            $file = MakhzanFile::find($fileId);
+            $file = StorelyFile::find($fileId);
             if ($file === null) {
                 $skipped++;
 
                 return;
             }
-            $already = MakhzanFileLocation::query()->where('makhzan_file_id', $file->id)->where('makhzan_space_id', $to->id)->exists();
+            $already = StorelyFileLocation::query()->where('storely_file_id', $file->id)->where('storely_space_id', $to->id)->exists();
             if ($already) {
                 $skipped++;
 

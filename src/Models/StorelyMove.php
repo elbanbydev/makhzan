@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Models;
+namespace Storely\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Makhzan\Enums\MoveStatus;
+use Storely\Enums\MoveStatus;
 
 /**
  * Progress record of a background drain between two spaces.
@@ -21,11 +21,11 @@ use Makhzan\Enums\MoveStatus;
  * @property MoveStatus $status
  * @property int|null $started_by
  */
-class MakhzanMove extends Model
+class StorelyMove extends Model
 {
     use SoftDeletes;
 
-    protected $table = 'makhzan_moves';
+    protected $table = 'storely_moves';
 
     /** @var array<string, mixed> */
     protected $attributes = ['total' => 0, 'done' => 0, 'failed' => 0, 'status' => 'running'];
@@ -36,16 +36,16 @@ class MakhzanMove extends Model
         return ['status' => MoveStatus::class];
     }
 
-    /** @return BelongsTo<MakhzanSpace, $this> */
+    /** @return BelongsTo<StorelySpace, $this> */
     public function from(): BelongsTo
     {
-        return $this->belongsTo(MakhzanSpace::class, 'from_space_id');
+        return $this->belongsTo(StorelySpace::class, 'from_space_id');
     }
 
-    /** @return BelongsTo<MakhzanSpace, $this> */
+    /** @return BelongsTo<StorelySpace, $this> */
     public function to(): BelongsTo
     {
-        return $this->belongsTo(MakhzanSpace::class, 'to_space_id');
+        return $this->belongsTo(StorelySpace::class, 'to_space_id');
     }
 
     public function percent(): int

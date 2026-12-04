@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Makhzan;
+namespace Storely;
 
 use Illuminate\Support\ServiceProvider;
-use Makhzan\Console\GcCommand;
-use Makhzan\Console\HealthCheckCommand;
-use Makhzan\Console\PruneCommand;
-use Makhzan\Console\ReplicateCommand;
-use Makhzan\Console\UsageCommand;
-use Makhzan\Console\VerifyCommand;
+use Storely\Console\GcCommand;
+use Storely\Console\HealthCheckCommand;
+use Storely\Console\PruneCommand;
+use Storely\Console\ReplicateCommand;
+use Storely\Console\UsageCommand;
+use Storely\Console\VerifyCommand;
 
-class MakhzanServiceProvider extends ServiceProvider
+class StorelyServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/../config/makhzan.php', 'makhzan');
+        $this->mergeConfigFrom(__DIR__.'/../config/storely.php', 'storely');
 
         $this->app->singleton(DriverFactory::class);
-        $this->app->singleton(Makhzan::class);
+        $this->app->singleton(Storely::class);
     }
 
     public function boot(): void
@@ -28,12 +28,12 @@ class MakhzanServiceProvider extends ServiceProvider
 
         if ($this->app->runningInConsole()) {
             $this->publishes([
-                __DIR__.'/../config/makhzan.php' => config_path('makhzan.php'),
-            ], 'makhzan-config');
+                __DIR__.'/../config/storely.php' => config_path('storely.php'),
+            ], 'storely-config');
 
             $this->publishes([
                 __DIR__.'/../database/migrations' => database_path('migrations'),
-            ], 'makhzan-migrations');
+            ], 'storely-migrations');
 
             $this->commands([
                 GcCommand::class,

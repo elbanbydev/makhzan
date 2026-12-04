@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Events;
+namespace Storely\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
-use Makhzan\Models\MakhzanSpace;
+use Storely\Models\StorelySpace;
 
 /** Fired after every live health check, passing or failing. */
 class SpaceChecked
@@ -13,7 +13,7 @@ class SpaceChecked
     use Dispatchable;
 
     public function __construct(
-        public readonly MakhzanSpace $space,
+        public readonly StorelySpace $space,
         public readonly bool $ok,
         public readonly string $message,
     ) {}

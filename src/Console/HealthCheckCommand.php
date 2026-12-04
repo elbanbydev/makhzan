@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Console;
+namespace Storely\Console;
 
 use Illuminate\Console\Command;
-use Makhzan\Models\MakhzanSpace;
-use Makhzan\Services\HealthService;
+use Storely\Models\StorelySpace;
+use Storely\Services\HealthService;
 
 class HealthCheckCommand extends Command
 {
     /** @var string */
-    protected $signature = 'makhzan:health {--space= : Check one space by id or name}';
+    protected $signature = 'storely:health {--space= : Check one space by id or name}';
 
     /** @var string */
     protected $description = 'Run the live health check on every storage space (or one).';
@@ -21,8 +21,8 @@ class HealthCheckCommand extends Command
         $selector = $this->option('space');
         if (is_string($selector) && $selector !== '') {
             $space = is_numeric($selector)
-                ? MakhzanSpace::find((int) $selector)
-                : MakhzanSpace::where('name', $selector)->first();
+                ? StorelySpace::find((int) $selector)
+                : StorelySpace::where('name', $selector)->first();
             if ($space === null) {
                 $this->error('Space not found: '.$selector);
 

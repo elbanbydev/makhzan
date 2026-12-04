@@ -2,6 +2,6 @@
 
 declare(strict_types=1);
 
-use Makhzan\Tests\TestCase;
+use Storely\Tests\TestCase;
 
 uses(TestCase::class)->in('Unit', 'Feature');

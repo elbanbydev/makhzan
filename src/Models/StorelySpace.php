@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Models;
+namespace Storely\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use Makhzan\Enums\SpaceDriver;
-use Makhzan\Enums\SpaceStatus;
+use Storely\Enums\SpaceDriver;
+use Storely\Enums\SpaceStatus;
 
 /**
  * A named storage space (a bucket, a Drive folder, a Telegram channel, a local disk).
@@ -28,11 +28,11 @@ use Makhzan\Enums\SpaceStatus;
  * @property bool $last_check_ok
  * @property string|null $last_check_message
  */
-class MakhzanSpace extends Model
+class StorelySpace extends Model
 {
     use SoftDeletes;
 
-    protected $table = 'makhzan_spaces';
+    protected $table = 'storely_spaces';
 
     /** @var array<string, mixed> */
     protected $attributes = ['status' => 'disabled', 'last_check_ok' => false, 'priority' => 100];
@@ -56,13 +56,13 @@ class MakhzanSpace extends Model
         ];
     }
 
-    /** @return HasMany<MakhzanFileLocation, $this> */
+    /** @return HasMany<StorelyFileLocation, $this> */
     public function locations(): HasMany
     {
-        return $this->hasMany(MakhzanFileLocation::class, 'makhzan_space_id');
+        return $this->hasMany(StorelyFileLocation::class, 'storely_space_id');
     }
 
-    /** @return BelongsTo<MakhzanSpace, $this> */
+    /** @return BelongsTo<StorelySpace, $this> */
     public function mirror(): BelongsTo
     {
         return $this->belongsTo(self::class, 'mirror_space_id');

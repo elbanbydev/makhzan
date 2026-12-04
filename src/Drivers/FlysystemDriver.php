@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Drivers;
+namespace Storely\Drivers;
 
 use DateTimeInterface;
 use Illuminate\Contracts\Filesystem\Filesystem;
-use Makhzan\Contracts\StorageDriver;
-use Makhzan\Contracts\SupportsTemporaryUrls;
-use Makhzan\Exceptions\MakhzanException;
+use Storely\Contracts\StorageDriver;
+use Storely\Contracts\SupportsTemporaryUrls;
+use Storely\Exceptions\StorelyException;
 use Throwable;
 
 /** Shared by local-disk spaces and the S3-compatible providers (R2, B2, S3). Locator = object key. */
@@ -21,10 +21,10 @@ class FlysystemDriver implements StorageDriver, SupportsTemporaryUrls
         try {
             $ok = $this->disk->writeStream($key, $stream, $mime ? ['mimetype' => $mime] : []);
         } catch (Throwable $e) {
-            throw new MakhzanException('Uploading the file to the space failed.', 0, $e);
+            throw new StorelyException('Uploading the file to the space failed.', 0, $e);
         }
         if ($ok === false) {
-            throw new MakhzanException('Uploading the file to the space failed.');
+            throw new StorelyException('Uploading the file to the space failed.');
         }
 
         return $key;
@@ -35,10 +35,10 @@ class FlysystemDriver implements StorageDriver, SupportsTemporaryUrls
         try {
             $stream = $this->disk->readStream($locator);
         } catch (Throwable $e) {
-            throw new MakhzanException('Reading the file from the space failed.', 0, $e);
+            throw new StorelyException('Reading the file from the space failed.', 0, $e);
         }
         if (! is_resource($stream)) {
-            throw new MakhzanException('The file does not exist on the space.');
+            throw new StorelyException('The file does not exist on the space.');
         }
 
         return $stream;
@@ -49,7 +49,7 @@ class FlysystemDriver implements StorageDriver, SupportsTemporaryUrls
         try {
             $this->disk->delete($locator);
         } catch (Throwable $e) {
-            throw new MakhzanException('Deleting the file from the space failed.', 0, $e);
+            throw new StorelyException('Deleting the file from the space failed.', 0, $e);
         }
     }
 
@@ -58,7 +58,7 @@ class FlysystemDriver implements StorageDriver, SupportsTemporaryUrls
         try {
             return $this->disk->exists($locator);
         } catch (Throwable $e) {
-            throw new MakhzanException('Reaching the space failed.', 0, $e);
+            throw new StorelyException('Reaching the space failed.', 0, $e);
         }
     }
 
@@ -67,17 +67,17 @@ class FlysystemDriver implements StorageDriver, SupportsTemporaryUrls
         try {
             return $this->disk->temporaryUrl($locator, $expiresAt);
         } catch (Throwable $e) {
-            throw new MakhzanException('This space cannot create temporary URLs.', 0, $e);
+            throw new StorelyException('This space cannot create temporary URLs.', 0, $e);
         }
     }
 
     public function test(): string
     {
-        $key = '.makhzan-check/'.bin2hex(random_bytes(8)).'.txt';
-        $payload = 'makhzan-'.bin2hex(random_bytes(8));
+        $key = '.storely-check/'.bin2hex(random_bytes(8)).'.txt';
+        $payload = 'storely-'.bin2hex(random_bytes(8));
         $stream = fopen('php://temp', 'r+');
         if ($stream === false) {
-            throw new MakhzanException('Could not open a temporary stream.');
+            throw new StorelyException('Could not open a temporary stream.');
         }
         fwrite($stream, $payload);
         rewind($stream);
@@ -86,7 +86,7 @@ class FlysystemDriver implements StorageDriver, SupportsTemporaryUrls
         try {
             $back = stream_get_contents($this->read($locator));
             if ($back !== $payload) {
-                throw new MakhzanException('The read-back content does not match the uploaded content.');
+                throw new StorelyException('The read-back content does not match the uploaded content.');
             }
         } finally {
             $this->delete($locator);

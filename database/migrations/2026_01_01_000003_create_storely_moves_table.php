@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('makhzan_moves', function (Blueprint $table) {
+        Schema::create('storely_moves', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('from_space_id');
             $table->unsignedBigInteger('to_space_id');
@@ -24,13 +24,13 @@ return new class extends Migration
             $table->softDeletes();
 
             $table->index(['status']);
-            $table->foreign('from_space_id')->references('id')->on('makhzan_spaces')->cascadeOnDelete();
-            $table->foreign('to_space_id')->references('id')->on('makhzan_spaces')->cascadeOnDelete();
+            $table->foreign('from_space_id')->references('id')->on('storely_spaces')->cascadeOnDelete();
+            $table->foreign('to_space_id')->references('id')->on('storely_spaces')->cascadeOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('makhzan_moves');
+        Schema::dropIfExists('storely_moves');
     }
 };

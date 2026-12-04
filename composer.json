@@ -1,6 +1,6 @@
 {
-    "name": "elbanbydev/makhzan",
-    "description": "Makhzan (مخزن) - organize your Laravel app's storage spaces (local, S3-compatible like Cloudflare R2 and Backblaze B2, Google Drive, Telegram) behind one content-addressed store with per-space priorities, category routing rules, usage visibility, health checks, automatic failover, capacity warnings, mirroring, safe background drains, bulk replication, temporary URLs, integrity verification and a full file lifecycle. Experimental.",
+    "name": "elbanbydev/storely",
+    "description": "Storely - organize your Laravel app's storage spaces (local, S3-compatible like Cloudflare R2 and Backblaze B2, Google Drive, Telegram) behind one content-addressed store with per-space priorities, category routing rules, usage visibility, health checks, automatic failover, capacity warnings, mirroring, safe background drains, bulk replication, temporary URLs, integrity verification and a full file lifecycle. Experimental.",
     "keywords": [
         "laravel",
         "storage",
@@ -11,7 +11,7 @@
         "s3",
         "failover",
         "storage-priority",
-        "makhzan"
+        "storely"
     ],
     "license": "MIT",
     "require": {
@@ -35,12 +35,12 @@
     },
     "autoload": {
         "psr-4": {
-            "Makhzan\\": "src/"
+            "Storely\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Makhzan\\Tests\\": "tests/"
+            "Storely\\Tests\\": "tests/"
         },
         "files": [
             "tests/Support/helpers.php"
@@ -49,10 +49,10 @@
     "extra": {
         "laravel": {
             "providers": [
-                "Makhzan\\MakhzanServiceProvider"
+                "Storely\\StorelyServiceProvider"
             ],
             "aliases": {
-                "Makhzan": "Makhzan\\Facades\\Makhzan"
+                "Storely": "Storely\\Facades\\Storely"
             }
         }
     },

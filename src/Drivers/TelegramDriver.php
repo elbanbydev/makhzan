@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Drivers;
+namespace Storely\Drivers;
 
 use Illuminate\Support\Facades\Http;
-use Makhzan\Contracts\StorageDriver;
-use Makhzan\Exceptions\MakhzanException;
+use Storely\Contracts\StorageDriver;
+use Storely\Exceptions\StorelyException;
 use Throwable;
 
 /**
@@ -28,7 +28,7 @@ class TelegramDriver implements StorageDriver
         $messageId = $res['result']['message_id'] ?? null;
         $fileId = $res['result']['document']['file_id'] ?? null;
         if (! is_numeric($messageId) || ! is_string($fileId) || $fileId === '') {
-            throw new MakhzanException('Unexpected response from Telegram.');
+            throw new StorelyException('Unexpected response from Telegram.');
         }
 
         return $messageId.':'.$fileId;
@@ -45,7 +45,7 @@ class TelegramDriver implements StorageDriver
             $info = $this->call('getFile', ['file_id' => $fileId]);
             $path = $info['result']['file_path'] ?? null;
             if (! is_string($path) || $path === '') {
-                throw new MakhzanException('The file is not available on Telegram.');
+                throw new StorelyException('The file is not available on Telegram.');
             }
             $url = self::API.'/file/bot'.$this->credentials['bot_token'].'/'.$path;
         }
@@ -53,14 +53,14 @@ class TelegramDriver implements StorageDriver
         try {
             $res = Http::timeout(60)->get($url);
         } catch (Throwable $e) {
-            throw new MakhzanException('Downloading the file from Telegram failed.', 0, $e);
+            throw new StorelyException('Downloading the file from Telegram failed.', 0, $e);
         }
         if (! $res->successful()) {
-            throw new MakhzanException('Downloading the file from Telegram failed.');
+            throw new StorelyException('Downloading the file from Telegram failed.');
         }
         $out = fopen('php://temp', 'r+');
         if ($out === false) {
-            throw new MakhzanException('Could not open a temporary stream.');
+            throw new StorelyException('Could not open a temporary stream.');
         }
         fwrite($out, $res->body());
         rewind($out);
@@ -80,7 +80,7 @@ class TelegramDriver implements StorageDriver
         try {
             $res = Http::timeout(20)->asForm()->post($this->url('getFile'), ['file_id' => $fileId]);
         } catch (Throwable $e) {
-            throw new MakhzanException('Could not reach Telegram.', 0, $e);
+            throw new StorelyException('Could not reach Telegram.', 0, $e);
         }
 
         return $res->successful() && ($res->json('ok') === true);
@@ -93,11 +93,11 @@ class TelegramDriver implements StorageDriver
 
         $stream = fopen('php://temp', 'r+');
         if ($stream === false) {
-            throw new MakhzanException('Could not open a temporary stream.');
+            throw new StorelyException('Could not open a temporary stream.');
         }
-        fwrite($stream, 'makhzan-check');
+        fwrite($stream, 'storely-check');
         rewind($stream);
-        $locator = $this->put('makhzan-check.txt', $stream);
+        $locator = $this->put('storely-check.txt', $stream);
         $this->delete($locator);
 
         return "Telegram check passed with @{$name}: sent and deleted a test document.";
@@ -124,12 +124,12 @@ class TelegramDriver implements StorageDriver
             }
             $res = $req->post($this->url($method), $fields);
         } catch (Throwable $e) {
-            throw new MakhzanException('Could not reach Telegram.', 0, $e);
+            throw new StorelyException('Could not reach Telegram.', 0, $e);
         }
 
         if (! $res->successful() || $res->json('ok') !== true) {
             // The description never includes our token; Telegram echoes only its own error text.
-            throw new MakhzanException('Telegram rejected the request: '.(string) ($res->json('description') ?? $res->status()));
+            throw new StorelyException('Telegram rejected the request: '.(string) ($res->json('description') ?? $res->status()));
         }
 
         /** @var array<string, mixed> */
@@ -141,7 +141,7 @@ class TelegramDriver implements StorageDriver
     {
         $parts = explode(':', $locator, 2);
         if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '' || ! ctype_digit($parts[0])) {
-            throw new MakhzanException('Invalid Telegram file locator.');
+            throw new StorelyException('Invalid Telegram file locator.');
         }
 
         return [$parts[0], $parts[1]];

@@ -2,30 +2,30 @@
 
 declare(strict_types=1);
 
-namespace Makhzan\Tests;
+namespace Storely\Tests;
 
-use Makhzan\Facades\Makhzan;
-use Makhzan\MakhzanServiceProvider;
 use Orchestra\Testbench\TestCase as Orchestra;
+use Storely\Facades\Storely;
+use Storely\StorelyServiceProvider;
 
 abstract class TestCase extends Orchestra
 {
     protected function getPackageProviders($app): array
     {
-        return [MakhzanServiceProvider::class];
+        return [StorelyServiceProvider::class];
     }
 
     protected function getPackageAliases($app): array
     {
-        return ['Makhzan' => Makhzan::class];
+        return ['Storely' => Storely::class];
     }
 
     protected function defineEnvironment($app): void
     {
-        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('makhzan-test-key', 2)));
+        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('storely-test-key', 2)));
         $app['config']->set('database.default', 'testing');
         $app['config']->set('queue.default', 'sync');
-        $app['config']->set('makhzan.local_root', 'framework/testing/makhzan');
+        $app['config']->set('storely.local_root', 'framework/testing/storely');
     }
 
     protected function defineDatabaseMigrations(): void

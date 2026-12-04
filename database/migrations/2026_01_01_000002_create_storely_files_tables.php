@@ -10,7 +10,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('makhzan_files', function (Blueprint $table) {
+        Schema::create('storely_files', function (Blueprint $table) {
             $table->id();
             // Content address: identical bytes (same sha256 + size) are stored once.
             $table->string('sha256', 64);
@@ -23,10 +23,10 @@ return new class extends Migration
             $table->unique(['sha256', 'size']);
         });
 
-        Schema::create('makhzan_file_locations', function (Blueprint $table) {
+        Schema::create('storely_file_locations', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('makhzan_file_id');
-            $table->unsignedBigInteger('makhzan_space_id');
+            $table->unsignedBigInteger('storely_file_id');
+            $table->unsignedBigInteger('storely_space_id');
             // Driver-specific handle: object key, Drive file id, or "<message_id>:<file_id>".
             $table->text('locator');
             $table->string('role', 10)->default('primary');
@@ -34,16 +34,16 @@ return new class extends Migration
             $table->timestamps();
             $table->softDeletes();
 
-            $table->unique(['makhzan_file_id', 'makhzan_space_id', 'deleted_at'], 'makhzan_location_unique');
-            $table->index(['makhzan_space_id', 'deleted_at']);
-            $table->foreign('makhzan_file_id')->references('id')->on('makhzan_files')->cascadeOnDelete();
-            $table->foreign('makhzan_space_id')->references('id')->on('makhzan_spaces')->cascadeOnDelete();
+            $table->unique(['storely_file_id', 'storely_space_id', 'deleted_at'], 'storely_location_unique');
+            $table->index(['storely_space_id', 'deleted_at']);
+            $table->foreign('storely_file_id')->references('id')->on('storely_files')->cascadeOnDelete();
+            $table->foreign('storely_space_id')->references('id')->on('storely_spaces')->cascadeOnDelete();
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('makhzan_file_locations');
-        Schema::dropIfExists('makhzan_files');
+        Schema::dropIfExists('storely_file_locations');
+        Schema::dropIfExists('storely_files');
     }
 };
